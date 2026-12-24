@@ -6,6 +6,7 @@ import {
   WebGLRenderer,
   type Scene,
 } from 'three';
+import { Sharpness } from './sharpness';
 
 /** Eine 3D-Kulisse samt Blickrichtung. `width` und `height` um das Ziel sind immer ganz im Bild. */
 export interface Place {
@@ -38,8 +39,8 @@ export class Stage {
   private insets = { top: 0, bottom: 0 };
   /** 1 = nah dran, größer = Kamera weiter weg. */
   private distance = 1;
-  private slowFrames = 0;
-  private pixelRatio = Math.min(window.devicePixelRatio, 2);
+  /** Läuft es flüssig, wird feiner gezeichnet, als der Bildschirm zeigt: Das hält Konturen und Schraffur klar. */
+  private readonly sharpness = new Sharpness([2, 1.5, 1.25, 1, 0.75, 0.6], Math.max(1, window.devicePixelRatio));
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -59,6 +60,7 @@ export class Stage {
     this.onFrame = onFrame;
     this.distance = 1;
     this.shake = 0;
+    this.sharpness.restart();
     this.setInsets(0, 0);
   }
 
@@ -108,7 +110,7 @@ export class Stage {
 
   private resize(): void {
     this.camera.aspect = window.innerWidth / window.innerHeight;
-    this.renderer.setPixelRatio(this.pixelRatio);
+    this.renderer.setPixelRatio(this.sharpness.ratio);
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     this.aim();
   }
@@ -131,7 +133,7 @@ export class Stage {
     const real = (now - this.last) / 1000;
     this.last = now;
     if (!this.place) return;
-    this.keepSmooth(real);
+    if (this.sharpness.frame(real)) this.resize();
     // Nach einer Pause (Tab im Hintergrund) nicht alles auf einmal nachholen.
     const dt = Math.min(real, 0.25) * this.speed;
     this.time += dt;
@@ -146,15 +148,5 @@ export class Stage {
       if (this.shake <= 0.002) this.aim();
     }
     this.renderer.render(this.place.scene, this.camera);
-  }
-
-  /** Schwache Geräte bekommen weniger Bildpunkte statt Ruckeln. */
-  private keepSmooth(seconds: number): void {
-    if (seconds > 0.5) return;
-    this.slowFrames = Math.max(0, this.slowFrames + (seconds > 0.024 ? 1 : -2));
-    if (this.slowFrames < 45 || this.pixelRatio <= 0.6) return;
-    this.slowFrames = 0;
-    this.pixelRatio = Math.max(0.6, this.pixelRatio * 0.75);
-    this.resize();
   }
 }

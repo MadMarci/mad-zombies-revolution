@@ -320,7 +320,8 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
     const figure = createFigure(fighter.type);
     figure.root.scale.setScalar(scaleOf(fighter));
     figure.root.position.copy(toWorld(fighter.x, fighter.y));
-    figure.root.rotation.y = fighter.side === 'a' ? Math.PI : 0;
+    // Beim Aufstellen schauen auch deine dich an, sonst sieht man nur Rücken.
+    figure.root.rotation.y = fighter.side === 'a' && battle.phase !== 'setup' ? Math.PI : 0;
     const bar = html(`<div class="bar side-${fighter.side}"><i class="hp"></i><i class="charge"></i></div>`);
     field.actors.add(figure.root);
     find('.bars').append(bar);
@@ -340,7 +341,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
 
   function renderBar(fighter: Fighter, view: View): void {
     const head = view.figure.root.position.clone();
-    head.y = scaleOf(fighter) * 1.6 + 0.15;
+    head.y = scaleOf(fighter) * 1.75 + 0.15;
     const { x, y } = stage.project(head);
     view.bar.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
     const special = UNITS[fighter.type].special;
@@ -358,10 +359,10 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
   function renderHud(): void {
     if (root.dataset.phase !== battle.phase) root.dataset.phase = battle.phase;
     const { a } = battle.sides;
-    const standing = (side: Side) => battle.fighters.filter((f) => f.side === side).length;
-    setText('.own', `Du: ${standing('a') + battle.remaining('a')}`);
-    setText('.enemy', `Gegner: ${standing('b') + battle.remaining('b')}`);
+    setText('.own', `Du: ${battle.standing('a') + battle.remaining('a')}`);
+    setText('.enemy', `Gegner: ${battle.standing('b') + battle.remaining('b')}`);
     if (battle.phase === 'setup') {
+      find<HTMLButtonElement>('[data-start]').disabled = !battle.standing('a');
       setText('[data-start]', `Kampf starten (${Math.ceil(RULES.setupSeconds - battle.time)})`);
     }
     renderClock();
@@ -379,16 +380,11 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
     }
   }
 
-  /** Zählt auf leerem Feld herunter, damit man immer sieht, ob der Kampf gleich vorbei ist. */
+  /** Fällt der Letzte, ist der Kampf sofort vorbei. Davor warnen, solange Nachsetzen noch hilft. */
   function renderAlarm(): void {
-    const { a, b } = battle.sides;
-    const alarm = find('.alarm');
-    alarm.hidden = battle.phase !== 'fight' || (a.empty === 0 && b.empty === 0);
-    if (alarm.hidden) return;
-    const own = a.empty > 0;
-    alarm.classList.toggle('good', !own);
-    const left = Math.ceil(RULES.emptySeconds - (own ? a : b).empty);
-    setText('.alarm', own ? `Dein Feld ist leer! ${a.hand.length ? 'Setz nach' : 'Gleich vorbei'}: ${left}` : `Feld des Gegners leer! Sieg in ${left}`);
+    const last = battle.phase === 'fight' && battle.standing('a') === 1 && battle.remaining('a') > 0;
+    find('.alarm').hidden = !last;
+    if (last) setText('.alarm', battle.sides.a.hand.length ? 'Nur noch einer steht! Setz nach!' : 'Nur noch einer steht!');
   }
 
   /** Kampfzeit und der Sarg, den ein Sieg gerade noch bringt. */
@@ -443,7 +439,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
       ghost = { figure: createFigure(wanted.unit), unit: wanted.unit };
       ghost.figure.makeGhost();
       ghost.figure.root.scale.setScalar(sizeOf(wanted.unit));
-      ghost.figure.root.rotation.y = Math.PI;
+      ghost.figure.root.rotation.y = battle.phase === 'setup' ? 0 : Math.PI;
       field.actors.add(ghost.figure.root);
     }
     ghost.figure.root.position.copy(field.cellPosition('a', wanted.cell));
@@ -645,8 +641,8 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
     result.innerHTML = `
       <div class="panel">
         <h2>${won ? 'Sieg!' : winner === 'draw' ? 'Unentschieden' : 'Überrannt!'}</h2>
-        ${won ? '<p>Der Gegner hatte 3 Sekunden lang niemanden mehr auf dem Feld.</p>' : ''}
-        ${won ? '' : '<p>Tipp: Starke Zombies nach vorne, Schützen dahinter. Halt immer eine Karte zurück, falls dein Feld leer wird.</p>'}
+        ${won ? '<p>Der Gegner hat niemanden mehr auf dem Feld.</p>' : ''}
+        ${won ? '' : '<p>Tipp: Starke Zombies nach vorne, Schützen dahinter. Setz nach, bevor dein letzter Zombie fällt.</p>'}
         ${fallenNote(fallen)}
         <div class="choices">
           <button class="button big" type="button" data-map>Zur Karte</button>

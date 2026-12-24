@@ -19,7 +19,7 @@ import type { Model } from './models';
 import { inkedMaterial } from './shapes';
 
 type Clip = 'idle' | 'walk' | 'attack' | 'special' | 'death';
-const OUTLINE = 0.02;
+const OUTLINE = 0.03;
 /** So schnell geht eine abgebrochene Bewegung in die nächste über. */
 const FADE_SECONDS = 0.15;
 
@@ -75,8 +75,9 @@ export class ModelFigure implements Figure {
     this.inner.traverse((o) => void (o instanceof Mesh && meshes.push(o)));
     for (const mesh of meshes) {
       const old = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as MeshStandardMaterial;
-      const material = this.melt.apply(inkedMaterial());
+      const material = this.melt.apply(painted(inkedMaterial()));
       material.map = old.map;
+      if (old.map) old.map.anisotropy = 8;
       material.color.copy(old.color);
       material.vertexColors = old.vertexColors;
       // Wo das Modell selbst leuchtet (Augen, Gift), bleibt es hell.
@@ -229,4 +230,33 @@ function outlineMaterial(): MeshBasicMaterial {
     );
   };
   return ink;
+}
+
+/**
+ * Die Texturen sind fertig gemalt, samt Schatten und Schraffur. Das Licht der Szene tönt sie deshalb nur
+ * in zwei Stufen, statt sie abzudunkeln, und bunte Kanten heben die Figur vom Boden ab wie auf den Vorlagen.
+ */
+function painted(material: MeshToonMaterial): MeshToonMaterial {
+  material.toneMapped = false; // sonst wäscht die Filmkurve die Farben aus
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <map_fragment>',
+        // Etwas schärfere Verkleinerungsstufe: Kleine Figuren behalten ihre Striche.
+        `#ifdef USE_MAP
+          diffuseColor *= texture2D(map, vMapUv, -0.7);
+        #endif`,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `vec3 paintLight = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / max(diffuseColor.rgb, vec3(0.02));
+        float paintLit = smoothstep(0.45, 0.8, dot(paintLight, vec3(0.3, 0.6, 0.1)));
+        float paintEdge = smoothstep(0.62, 0.8, 1.0 - abs(dot(normal, normalize(vViewPosition))));
+        vec3 paintRim = normal.x < 0.0 ? vec3(0.1, 0.75, 0.6) : vec3(0.75, 0.12, 0.55);
+        outgoingLight = diffuseColor.rgb * mix(vec3(0.72, 0.7, 0.9), vec3(1.3, 1.27, 1.2), paintLit)
+          + paintRim * paintEdge * abs(normal.x) * 0.5 + totalEmissiveRadiance;
+        #include <opaque_fragment>`,
+      );
+  };
+  return material;
 }

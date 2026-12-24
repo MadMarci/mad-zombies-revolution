@@ -433,10 +433,6 @@ h1 span:last-child {
   pointer-events: none;
 }
 
-.alarm.good {
-  background: #3d6a18e8;
-}
-
 .battle footer {
   pointer-events: none;
 }
