@@ -55,7 +55,7 @@ test('Karte: Level zeigt Zeiten und Särge, Gesperrtes bleibt zu, Ziehen verschi
   const spot = page.locator('[data-spot="glockenturm"] .circle');
   await spot.click();
   await expect(dialog.locator('.coffins li')).toHaveCount(3);
-  await expect(dialog.locator('.coffins .blood')).toContainText('unter 0:28');
+  await expect(dialog.locator('.coffins .blood')).toContainText('unter 0:18');
   await expect(dialog.locator('.coffins .wood')).toBeInViewport({ ratio: 0.95 });
   await expect(dialog.getByRole('button', { name: 'In den Kampf' })).toBeInViewport({ ratio: 0.95 });
   await page.getByRole('button', { name: 'Schließen' }).click();
