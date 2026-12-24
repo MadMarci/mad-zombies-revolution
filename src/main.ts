@@ -6,6 +6,7 @@ import { baseScreen } from './screens/base';
 import { battleScreen } from './screens/battle';
 import { mapScreen } from './screens/map';
 import { createScreenManager } from './screens/screen-manager';
+import { loadModels } from './world/models';
 import { World } from './world/world';
 
 export type ScreenName = 'base' | 'map' | 'battle';
@@ -35,6 +36,7 @@ function createWorld(): World | null {
 
 const world = createWorld();
 if (world) {
+  await loadModels();
   const save = loadSave(localStorage);
   const game: Game = { world, save, storage: localStorage, level: nextLevel(save), justCleared: null, entered: false };
   createScreenManager<ScreenName>(app, {

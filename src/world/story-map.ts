@@ -14,7 +14,7 @@ import {
   Vector3,
 } from 'three';
 import { LEVELS, TEASERS, type PlaceId } from '../game/levels';
-import { Figure } from './figures';
+import { createFigure } from './figure';
 import { bonePile, crate, deadTree, fence, fireBarrel, glowSprite, ground, groundGlow, mist, nightScene, prop, ruinWall, tombstone, turnTo } from './scenery';
 import { ball, box, cone, limb, ring, seeded, tube, type Vec } from './shapes';
 import type { Place, Stage } from './stage';
@@ -382,7 +382,7 @@ export class StoryMap implements Place {
   readonly direction = new Vector3(0, 1.3, 1);
   readonly width = 13;
   private readonly trails = new Map<string, Trail>();
-  private readonly hero = new Figure('held');
+  private readonly hero = createFigure('held');
   private heroGoal = new Vector3();
   private readonly fires = [fireBarrel([-9.4, 0, -3.2]), fireBarrel([8.2, 0, -4.4])];
   private readonly fog = mist(12, 46, 16, 9);

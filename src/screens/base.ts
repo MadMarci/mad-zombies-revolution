@@ -3,7 +3,7 @@ import { UNITS, type UnitId } from '../game/units';
 import type { Game, ScreenName } from '../main';
 import { openDeck } from './dialogs';
 import { html } from './html';
-import { meatIcon } from './icons';
+import { meatIcon, menuIcons } from './icons';
 
 /** Startbildschirm: erst der Titel über der Basis, dann die Basis selbst. */
 export function baseScreen(game: Game, go: (name: ScreenName) => void): Node {
@@ -19,12 +19,12 @@ export function baseScreen(game: Game, go: (name: ScreenName) => void): Node {
       </div>
       <div class="home">
         <div class="status"><img class="face" src="${world.portrait('held')}" alt="" /><p></p><p class="meat" title="Gammelfleisch"></p></div>
-        <button class="sign" type="button" data-sign="crypt"><b>Gruft</b><span>Deck und Sammlung</span></button>
-        <button class="sign" type="button" data-sign="gate"><b>Stadttor</b><span>Zur Story-Karte</span></button>
+        <button class="sign" type="button" data-sign="crypt">${menuIcons.crypt}<span><b>Gruft</b><small>Deck und Sammlung</small></span></button>
+        <button class="sign" type="button" data-sign="gate">${menuIcons.gate}<span><b>Stadttor</b><small>Zur Story-Karte</small></span></button>
         <footer>
-          <button class="button big" type="button" data-deck>Deck</button>
+          <button class="button big" type="button" data-deck>${menuIcons.deck}Deck</button>
           <ul class="herd" aria-label="Deine Sammlung"></ul>
-          <button class="button big fight" type="button" data-fight>Kämpfen</button>
+          <button class="button big fight" type="button" data-fight>${menuIcons.fight}Kämpfen</button>
         </footer>
       </div>
     </section>`);

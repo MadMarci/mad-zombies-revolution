@@ -9,16 +9,14 @@ import {
   type BufferGeometry,
   type MeshToonMaterial,
 } from 'three';
-import type { UnitId } from '../game/units';
+import type { Figure, FigureId } from './figure';
+import { CLUMSY, DEATHS, MOVES, type Move, type Rig } from './moves';
 import { ball, box, cone, glowTexture, limb, paintMaterial, ring, solid, tube, type Vec } from './shapes';
 
 /**
- * PLATZHALTER-FIGUREN. Einzige Stelle, an der ein Zombie sein Aussehen bekommt.
- * Der Rest des Spiels kennt nur `Figure`. Endgültige Modelle oder gemalte Figuren
- * ersetzen später das Innere dieser Klasse, sonst ändert sich nichts.
- * Vereinbarung: Füße bei y = 0, Blick nach +z, etwa 1,6 hoch.
+ * PLATZHALTER-FIGUREN aus einfachen Formen. Ein Modell in models/ ersetzt sie.
+ * Wie sie sich bewegen, steht in moves.ts.
  */
-export type FigureId = UnitId | 'held';
 
 type Part = 'body' | 'head' | 'armL' | 'armR' | 'legL' | 'legR';
 
@@ -313,7 +311,6 @@ const DESIGNS: Record<FigureId, () => Design> = {
 
 const PARTS: Part[] = ['body', 'head', 'armL', 'armR', 'legL', 'legR'];
 const eyeGeometry = new SphereGeometry(1, 8, 6);
-const STRIKE_SECONDS = 0.42;
 
 /** Formen einmal je Figur bauen und danach teilen: So bleiben auch 40 Zombies flüssig. */
 const models = new Map<FigureId, { design: Design; parts: Record<Part, Group>; material: MeshToonMaterial }>();
@@ -330,33 +327,34 @@ function model(id: FigureId) {
   return built;
 }
 
-export class Figure {
+export class PlaceholderFigure implements Figure {
   readonly root = new Group();
-  /** 0 = steht, 1 = läuft. */
   walking = 0;
-  /** Kippt beim Sterben um, 0 bis 1. */
-  fallen = 0;
-  /** Aufleuchten bei Treffern, klingt von selbst ab. */
-  flash = 0;
-  /** Aufblähen, klingt von selbst ab. */
   puff = 0;
-  private strikeTime = STRIKE_SECONDS;
+  private flash = 0;
+  /** Zuckt nach einem Treffer zurück, klingt von selbst ab. */
+  private recoil = 0;
+  private move: Move | null = null;
+  private moveTime = 0;
+  private dying = false;
   private readonly crawls: boolean;
   private readonly inner = new Group();
-  private readonly parts = {} as Record<Part, Group>;
+  private readonly rig: Rig;
+  private readonly joints: Record<Part, Vec>;
   private readonly material: MeshToonMaterial;
   private readonly glow: SpriteMaterial[] = [];
   private readonly phase = Math.random() * 6;
 
-  constructor(id: FigureId) {
+  constructor(private readonly id: FigureId) {
     const { design, parts, material } = model(id);
     this.crawls = !!design.crawls;
+    this.joints = design.joints;
     this.material = material.clone();
+    this.rig = { inner: this.inner, ...parts }; // Teile kommen gleich als Kopien
     for (const part of PARTS) {
       const group = parts[part].clone();
       (group.children[0] as Mesh).material = this.material;
-      group.position.set(...design.joints[part]);
-      this.parts[part] = group;
+      this.rig[part] = group;
       this.inner.add(group);
     }
     for (const eye of design.eyes) {
@@ -368,26 +366,47 @@ export class Figure {
       halo.scale.setScalar(eye.r * 6);
       halo.position.set(eye.at[0], eye.at[1], eye.at[2] + 0.06);
       this.glow.push(shine);
-      this.parts.head.add(ball, halo);
+      this.rig.head.add(ball, halo);
     }
     this.root.add(this.inner);
+    this.update(0, 0);
   }
 
-  /** Durchscheinende Vorschau, wo die Figur landen würde. */
   makeGhost(): void {
     this.material.transparent = true;
     this.material.opacity = 0.6;
     for (const part of PARTS) {
-      this.parts[part].children[0].castShadow = false;
-      this.parts[part].children[1].visible = false;
+      this.rig[part].children[0].castShadow = false;
+      this.rig[part].children[1].visible = false;
     }
   }
 
-  strike(): void {
-    this.strikeTime = 0;
+  attack(): void {
+    this.start(MOVES[this.id]?.attack ?? CLUMSY);
   }
 
-  /** Gibt nur frei, was diese Figur nicht mit anderen teilt. */
+  special(): void {
+    this.start(MOVES[this.id]?.special ?? CLUMSY);
+  }
+
+  private start(move: Move): void {
+    if (this.dying) return;
+    this.move = move;
+    this.moveTime = 0;
+  }
+
+  hit(): void {
+    this.flash = 1;
+    this.recoil = 1;
+  }
+
+  die(): number {
+    const move = DEATHS[this.id] ?? DEATHS.schlurfer!;
+    this.start(move);
+    this.dying = true;
+    return move.seconds;
+  }
+
   dispose(): void {
     this.root.removeFromParent();
     this.material.dispose();
@@ -396,34 +415,38 @@ export class Figure {
 
   update(dt: number, time: number): void {
     this.flash = Math.max(0, this.flash - dt * 5);
+    this.recoil *= Math.exp(-9 * dt);
     this.puff *= Math.exp(-3 * dt);
-    this.strikeTime = Math.min(STRIKE_SECONDS, this.strikeTime + dt);
-    const s = this.strikeTime / STRIKE_SECONDS;
-    // Kurz ausholen, schnell zuschlagen, weich zurück.
-    const swing = s < 0.25 ? -s * 2.4 : s < 0.5 ? -0.6 + (s - 0.25) * 6.4 : 1 - (s - 0.5) * 2;
 
     const t = time + this.phase;
-    const { body, head, armL, armR, legL, legR } = this.parts;
-    const w = this.walking;
+    const { rig, inner } = this;
+    const alive = this.dying ? 0 : 1;
+    const w = this.walking * alive;
     const stride = Math.sin(t * 9) * w;
-    const breath = Math.sin(t * 2.1);
-    const sway = Math.sin(t * 1.3) * (1 - w);
+    const breath = Math.sin(t * 2.1) * alive;
+    const sway = Math.sin(t * 1.3) * (1 - w) * alive;
 
-    this.inner.position.y = Math.abs(Math.sin(t * 9)) * 0.08 * w;
-    this.inner.position.z = Math.max(0, swing) * 0.28;
-    this.inner.rotation.set(-this.fallen * 1.5 + w * 0.12 + swing * 0.28, 0, sway * 0.035 + stride * 0.08);
-    this.inner.scale.set(1 + this.puff * 0.3, 1 + this.puff * 0.1 + breath * 0.012, 1 + this.puff * 0.3);
-
-    body.scale.set(1 + breath * 0.02, 1, 1 + breath * 0.03);
-    head.rotation.set(breath * 0.05 - swing * 0.3, sway * 0.16, sway * 0.09 - stride * 0.06);
+    // Grundhaltung: atmen, schwanken, laufen. Die laufende Bewegung kommt obendrauf.
+    for (const part of PARTS) rig[part].position.set(...this.joints[part]);
+    inner.position.set(0, Math.abs(Math.sin(t * 9)) * 0.08 * w, -this.recoil * 0.14);
+    inner.rotation.set(w * 0.12 - this.recoil * 0.22, 0, sway * 0.035 + stride * 0.08);
+    inner.scale.set(1 + this.puff * 0.3, 1 + this.puff * 0.1 + breath * 0.012, 1 + this.puff * 0.3);
     const reach = this.crawls ? 0.5 : 1;
-    armL.rotation.set((stride * 0.8 - swing * 1.5) * reach + breath * 0.06, 0, 0.05 + breath * 0.03);
-    armR.rotation.set((-stride * 0.8 - swing * 1.7) * reach - breath * 0.06, 0, -0.05 - breath * 0.03);
-    legL.rotation.x = -stride * 0.75;
-    legR.rotation.x = stride * 0.75;
+    rig.body.scale.set(1 + breath * 0.02, 1, 1 + breath * 0.03);
+    rig.body.rotation.set(0, 0, 0);
+    rig.head.rotation.set(breath * 0.05 - this.recoil * 0.4, sway * 0.16, sway * 0.09 - stride * 0.06);
+    rig.armL.rotation.set(stride * 0.8 * reach + breath * 0.06, 0, 0.05 + breath * 0.03);
+    rig.armR.rotation.set(-stride * 0.8 * reach - breath * 0.06, 0, -0.05 - breath * 0.03);
+    rig.legL.rotation.set(-stride * 0.75, 0, 0);
+    rig.legR.rotation.set(stride * 0.75, 0, 0);
 
+    if (this.move) {
+      this.moveTime += dt;
+      this.move.pose(rig, Math.min(1, this.moveTime / this.move.seconds));
+      if (this.moveTime >= this.move.seconds && !this.dying) this.move = null;
+    }
     this.material.emissive.setRGB(1, 0.4, 0.25);
-    this.material.emissiveIntensity = this.flash;
+    this.material.emissiveIntensity = this.flash * 0.55;
   }
 }
 

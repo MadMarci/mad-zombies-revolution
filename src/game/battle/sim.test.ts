@@ -168,3 +168,16 @@ test('Vorschlag stellt Schützen hinter den Tank', () => {
   sim.place('a', sim.sides.a.hand.indexOf('schlammwanst'), { col: 1, row: 0 });
   expect(suggestCell(sim, 'a', 'siffer')).toEqual({ col: 1, row: 1 });
 });
+
+test('auf leerem Feld kommt kein Nachschub, der das Ende immer wieder verschiebt', () => {
+  const sim = battle();
+  sim.place('a', 0, { col: 2, row: 3 });
+  // b setzt alle fünf und verliert sie auf einen Schlag, 15 warten noch.
+  for (let col = 0; col < 5; col++) sim.place('b', 0, { col, row: 3 });
+  sim.start();
+  run(sim, 2.5); // der nächste Nachschub wäre in 0,5 Sekunden da
+  for (const fighter of sim.fighters) if (fighter.side === 'b') fighter.hp = 0;
+  run(sim, RULES.emptySeconds + 0.2);
+  expect(sim.sides.b.hand).toHaveLength(0);
+  expect([sim.phase, sim.winner]).toEqual(['over', 'a']);
+});

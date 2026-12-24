@@ -147,7 +147,13 @@ const inkSteps = new DataTexture(new Uint8Array([70, 125, 190, 255]), 4, 1, RedF
 inkSteps.minFilter = inkSteps.magFilter = NearestFilter;
 inkSteps.needsUpdate = true;
 
-export const paintMaterial = () => new MeshToonMaterial({ vertexColors: true, gradientMap: inkSteps });
+export const inkedMaterial = () => new MeshToonMaterial({ gradientMap: inkSteps });
+
+export function paintMaterial(): MeshToonMaterial {
+  const material = inkedMaterial();
+  material.vertexColors = true;
+  return material;
+}
 
 export function canvasTexture(width: number, height: number, draw: (c: CanvasRenderingContext2D) => void) {
   const canvas = document.createElement('canvas');

@@ -7,6 +7,8 @@
   --slime: #a6ee3f;
   --ember: #ff8a3a;
   --blood: #d8432f;
+  /* Dunkle Kontur um Schrift, wie bei den Figuren. */
+  --inked: 1.5px 0 #0d070f, -1.5px 0 #0d070f, 0 1.5px #0d070f, 0 -1.5px #0d070f, 1px 1px #0d070f, -1px 1px #0d070f, 1px -1px #0d070f, -1px -1px #0d070f, 0 3px 1px #0d070f;
   --title-font: 'New Rocker', Impact, system-ui, serif;
   color-scheme: dark;
 }
@@ -87,24 +89,26 @@ button:focus-visible {
 }
 
 .button {
+  --plank: url('./ui/plank.svg');
   min-height: 2.75rem;
   min-width: 2.75rem;
-  padding: 0.25rem 1rem;
-  border: 2px solid #0a0806;
-  border-radius: 0.7rem;
-  background: linear-gradient(#6b5539, #43331f);
-  box-shadow: inset 0 2px 0 #a88a5c88, inset 0 -3px 0 #0006, 0 3px 8px #000a;
-  text-shadow: 0 1px 2px #000;
-  font-weight: 700;
+  padding: 0.25rem 1rem 0.375rem;
+  /* Bretter mit Tuschekante: Die Ecken bleiben, nur die Mitte dehnt sich. */
+  border: 0 solid transparent;
+  border-image: var(--plank) 26 34 fill / 0.8rem 1.05rem stretch;
+  background: none;
+  text-shadow: var(--inked);
+  font-weight: 800;
   white-space: nowrap;
+  transition: transform 0.1s, filter 0.1s;
 }
 
 .button:hover:not(:disabled) {
-  filter: brightness(1.2);
+  filter: brightness(1.25) saturate(1.1);
 }
 
 .button:active:not(:disabled) {
-  transform: translateY(2px);
+  transform: translateY(3px) scale(0.98);
 }
 
 .button:disabled {
@@ -113,15 +117,26 @@ button:focus-visible {
 }
 
 .button.big {
-  min-height: 3.75rem;
-  padding: 0.25rem 1.75rem;
-  background: linear-gradient(#8fce35, #3f6d12);
-  box-shadow: inset 0 2px 0 #dcff9a99, inset 0 -4px 0 #0005, 0 4px 12px #000c;
-  font: 400 1.5rem/1 var(--title-font);
+  --plank: url('./ui/plank-slime.svg');
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 4rem;
+  padding: 0.6rem 1.75rem 0.5rem;
+  border-image-width: 1.3rem 1.7rem;
+  font: 400 1.625rem/1 var(--title-font);
+}
+
+.button.big svg {
+  width: 1.9em;
+  height: 1.9em;
+  margin-block: -0.35em;
+  flex: none;
 }
 
 .button[aria-pressed='true'] {
-  background: linear-gradient(#ffb04a, #a24a10);
+  --plank: url('./ui/plank-ember.svg');
 }
 
 .link {
@@ -203,8 +218,10 @@ h1 span:last-child {
   align-items: center;
   gap: 0.6rem;
   padding-right: 1rem;
+  border: 3px solid #0d070f;
   border-radius: 0.8rem;
-  background: #14110ecc;
+  background: #1c1424d9;
+  box-shadow: inset 0 0 0 2px #5a4468;
 }
 
 .status span {
@@ -216,23 +233,35 @@ h1 span:last-child {
   position: absolute;
   top: 0;
   left: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   min-height: 2.75rem;
-  padding: 0.35rem 0.9rem;
-  border: 2px solid #17110b;
-  border-radius: 0.5rem;
-  background: linear-gradient(#5d452ae8, #3a2a18e8);
-  box-shadow: inset 0 1px 0 #a88a5c88, 0 4px 10px #000a;
+  padding: 0.5rem 1.1rem 0.6rem 0.8rem;
+  border: 0 solid transparent;
+  border-image: url('./ui/plank-wood.svg') 26 34 fill / 1rem 1.3rem stretch;
+  background: none;
   line-height: 1.2;
+  text-align: left;
+  text-shadow: var(--inked);
+}
+
+.sign svg {
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: none;
 }
 
 .sign b {
   display: block;
-  font: 400 1.25rem/1.1 var(--title-font);
+  font: 400 1.375rem/1.1 var(--title-font);
   color: var(--slime);
 }
 
-.sign span {
+.sign small {
+  display: block;
   font-size: 0.875rem;
+  font-weight: 600;
 }
 
 .sign:hover {
@@ -259,9 +288,10 @@ h1 span:last-child {
   display: flex;
   gap: 0.35rem;
   padding: 0.35rem;
-  border: 2px solid #17110b;
+  border: 3px solid #0d070f;
   border-radius: 0.9rem;
-  background: linear-gradient(#5d452ae0, #2c2013e0);
+  background: #1c1424d9;
+  box-shadow: inset 0 0 0 2px #5a4468;
 }
 
 .herd .face {
@@ -396,6 +426,10 @@ h1 span:last-child {
   font-size: 1.375rem;
   font-weight: 800;
   pointer-events: none;
+}
+
+.alarm.good {
+  background: #3d6a18e8;
 }
 
 .battle footer {
@@ -1062,6 +1096,14 @@ dialog::backdrop {
   .home .button.big {
     min-height: 3rem;
     font-size: 1.125rem;
+  }
+
+  .sign b {
+    font-size: 1.125rem;
+  }
+
+  .sign small {
+    display: none;
   }
 
   .message {

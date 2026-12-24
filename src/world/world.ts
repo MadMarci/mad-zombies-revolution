@@ -1,7 +1,7 @@
 import type { UnitId } from '../game/units';
 import { Base } from './base';
 import { Battlefield } from './battlefield';
-import type { FigureId } from './figures';
+import type { FigureId } from './figure';
 import { portrait } from './portraits';
 import { Stage } from './stage';
 import { StoryMap } from './story-map';
