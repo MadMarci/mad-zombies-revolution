@@ -180,8 +180,8 @@ export const PATHS: Record<TrainableId, Record<PathId, Path>> = {
     a: {
       name: 'Großkaliber',
       stages: {
-        2: { text: 'Die Explosion reicht ein gutes Stück weiter.', perks: { blastRadius: 2, blastDamage: 80 } },
-        3: { text: 'Riesige Explosion mit mehr Schaden.', perks: { blastRadius: 2.4, blastDamage: 95 } },
+        2: { text: 'Die Explosion reicht ein gutes Stück weiter.', perks: { blastRadius: 2, blastDamage: 56 } },
+        3: { text: 'Riesige Explosion mit mehr Schaden.', perks: { blastRadius: 2.4, blastDamage: 66 } },
       },
     },
     b: {
@@ -251,8 +251,8 @@ export const PATHS: Record<TrainableId, Record<PathId, Path>> = {
     b: {
       name: 'Schadenfreude',
       stages: {
-        2: { text: 'Sooft beim Letzten Lacher ein Kamerad fällt, heilt das Team in der Nähe um 15.', perks: { gloat: 15 } },
-        3: { text: 'Sooft beim Letzten Lacher ein Kamerad fällt, heilt das Team in der Nähe um 30.', perks: { gloat: 30 } },
+        2: { text: 'Sooft beim Letzten Lacher ein Kamerad fällt, heilt das Team in der Nähe um 10.', perks: { gloat: 10 } },
+        3: { text: 'Sooft beim Letzten Lacher ein Kamerad fällt, heilt das Team in der Nähe um 20.', perks: { gloat: 20 } },
       },
     },
   },
@@ -276,8 +276,8 @@ export const PATHS: Record<TrainableId, Record<PathId, Path>> = {
     a: {
       name: 'Ersatzlager',
       stages: {
-        2: { text: 'Ersatzteile heilen 60 statt 40 je Gefallenem.', perks: { scrap: 60 } },
-        3: { text: 'Ersatzteile heilen 90 statt 40 je Gefallenem.', perks: { scrap: 90 } },
+        2: { text: 'Ersatzteile heilen 42 statt 28 je Gefallenem.', perks: { scrap: 42 } },
+        3: { text: 'Ersatzteile heilen 63 statt 28 je Gefallenem.', perks: { scrap: 63 } },
       },
     },
     b: {
@@ -292,8 +292,8 @@ export const PATHS: Record<TrainableId, Record<PathId, Path>> = {
     a: {
       name: 'Ringleitung',
       stages: {
-        2: { text: 'Starkstrom lädt zwei Verbündete auf und heilt sie um 25.', perks: { jolts: 2, defib: 25 } },
-        3: { text: 'Starkstrom lädt drei Verbündete auf und heilt sie um 45.', perks: { jolts: 3, defib: 45 } },
+        2: { text: 'Starkstrom lädt zwei Verbündete auf und heilt sie um 18.', perks: { jolts: 2, defib: 18 } },
+        3: { text: 'Starkstrom lädt drei Verbündete auf und heilt sie um 32.', perks: { jolts: 3, defib: 32 } },
       },
     },
     b: {
@@ -324,8 +324,8 @@ export const PATHS: Record<TrainableId, Record<PathId, Path>> = {
     a: {
       name: 'Eichensarg',
       stages: {
-        2: { text: 'Der Schild fängt 65 statt 40 Schaden ab.', perks: { ward: 65 } },
-        3: { text: 'Der Schild fängt 95 statt 40 Schaden ab.', perks: { ward: 95 } },
+        2: { text: 'Der Schild fängt 45 statt 28 Schaden ab.', perks: { ward: 45 } },
+        3: { text: 'Der Schild fängt 66 statt 28 Schaden ab.', perks: { ward: 66 } },
       },
     },
     b: {

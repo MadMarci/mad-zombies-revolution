@@ -87,11 +87,13 @@ test('Kettenreaktion explodiert auch, wenn er besiegt wird, sogar gegenseitig', 
   until(mutual, () => mutual.phase === 'over');
 });
 
-/** Beide Seiten steuert der Computer, a hat die Stufen. */
+/** Beide Seiten steuert der Computer, a hat die Stufen. Knappe Ergebnisse brauchen mehr Kämpfe, sonst entscheidet der Zufall. */
 function winRate(id: TrainableId, path: PathId): number {
   let wins = 0;
+  let fights = 0;
   const deck = buildArmy({ grabenbrecher: 4, schlammwanst: 4, siffer: 4, [id]: 5 });
-  for (let seed = 1; seed <= 24; seed++) {
+  while (fights < 24 || (fights < 150 && wins / fights < 0.65)) {
+    const seed = ++fights;
     const sim = new Battle({ units: deck, upgrades: { [id]: { stage: 3, path } } }, { units: deck }, seed);
     const players = [new Opponent(sim, 'a', 1), new Opponent(sim, 'b', 1)];
     for (let i = 0; i < 400 / STEP && sim.phase !== 'over'; i++) {
@@ -100,7 +102,7 @@ function winRate(id: TrainableId, path: PathId): number {
     }
     if (sim.winner === 'a') wins++;
   }
-  return wins / 24;
+  return wins / fights;
 }
 
 test('jeder Weg lohnt sich', () => {

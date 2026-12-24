@@ -150,7 +150,7 @@ test('Giftbombe: Zündung lässt Gift auf den Zielen sofort hochgehen', () => {
     return tank.maxHp - tank.hp;
   };
   expect(blast(0)).toBe(RULES.blastDamage);
-  expect(blast(5)).toBeGreaterThan(RULES.blastDamage + 25);
+  expect(blast(5)).toBeCloseTo(RULES.blastDamage + 5 * RULES.poisonPerSecond * RULES.poisonSeconds);
 });
 
 test('Markierte Ziele nehmen genau einmal 50 % mehr Schaden', () => {
