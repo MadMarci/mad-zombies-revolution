@@ -16,7 +16,7 @@ export interface Blow {
 }
 
 /** Ein Feld ist in der Welt ungefähr so breit. */
-const FIELD = 1.45;
+export const FIELD = 1.45;
 const high = (at: Vector3, y: number) => at.clone().setY(y);
 /** Kurz vor dem Gesicht, damit nichts aus dem Hinterkopf fliegt. */
 const mouth = ({ from, facing }: Blow) => new Vector3(from.x + Math.sin(facing) * 0.3, 1.05, from.z + Math.cos(facing) * 0.3);
@@ -68,5 +68,4 @@ export const SPECIALS: Record<Exclude<UnitId, 'schlurfer' | 'blindgaenger' | 'ro
     stage.rumble(0.05);
   },
 };
-export const BLAST = RULES.blastRadius * FIELD;
 export const AURA = RULES.tauntRadius * FIELD;

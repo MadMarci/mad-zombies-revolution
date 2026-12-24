@@ -1,5 +1,7 @@
-import { countSpecialists, DECK_SIZE, setCopies, type DeckCounts } from './deck';
+import { countSpecialists, DECK_SIZE, MAX_COPIES, setCopies, type DeckCounts } from './deck';
 import { LEVELS, type Level, type LevelId } from './levels';
+import type { BuildingId } from './buildings';
+import { isTrainable, type Upgrade } from './upgrades';
 import { UNITS, type UnitId } from './units';
 
 /** Spielstand. Liegt nur im Browser dieses Geräts. */
@@ -8,12 +10,22 @@ export interface Save {
   records: Partial<Record<LevelId, number | null>>;
   collection: UnitId[];
   deck: DeckCounts;
-  /** Gesammelte Exemplare je Zombie, später für Upgrades. */
+  /** Gesammelte Exemplare je Zombie, bezahlen seine Stufen. */
   copies: Partial<Record<UnitId, number>>;
   /** Gammelfleisch, die Währung für den Ausbau der Basis. */
   meat: number;
   /** Särge in Folge ohne seltenen Zombie. */
   dry: number;
+  /** Ausgebaute Gebäude. Was fehlt, ist auf Stufe 1. */
+  buildings: Partial<Record<BuildingId, 2 | 3>>;
+  /** Stufe und Weg je Zombie. Was fehlt, ist auf Stufe 1. */
+  upgrades: Partial<Record<UnitId, Upgrade>>;
+  /** Gefallene: Zeitpunkte in Millisekunden, zu denen sie nachgezüchtet sind. */
+  healing: Partial<Record<UnitId, number[]>>;
+  /** Seit wann sich die Fleischgrube füllt. 0 = noch nie (siehe `settle`). */
+  pitSince: number;
+  /** So viele Millisekunden hat die Testhilfe vorgespult. */
+  skipped: number;
 }
 
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
@@ -21,7 +33,19 @@ const KEY = 'mad-zombies-spielstand';
 /** So viele Exemplare eines neuen Zombies wandern von selbst ins Deck. */
 const WELCOME_COPIES = 4;
 
-export const newSave = (): Save => ({ records: {}, collection: ['schlurfer'], deck: {}, copies: {}, meat: 0, dry: 0 });
+export const newSave = (): Save => ({
+  records: {},
+  collection: ['schlurfer'],
+  deck: {},
+  copies: {},
+  meat: 0,
+  dry: 0,
+  buildings: {},
+  upgrades: {},
+  healing: {},
+  pitSince: 0,
+  skipped: 0,
+});
 
 const count = (value: unknown): number => Math.max(0, Math.floor(Number(value)) || 0);
 
@@ -46,7 +70,32 @@ export function loadSave(storage: Storage): Save {
     for (const id of Object.keys(UNITS) as UnitId[]) {
       if (count(data.copies?.[id])) copies[id] = count(data.copies?.[id]);
     }
-    return { records, collection, deck, copies, meat: count(data.meat), dry: count(data.dry) };
+    const buildings: Save['buildings'] = {};
+    for (const id of ['gruft', 'grube', 'krieger', 'tank', 'gift', 'spezial'] as const) {
+      const stage = data.buildings?.[id];
+      if (stage === 2 || stage === 3) buildings[id] = stage;
+    }
+    const upgrades: Save['upgrades'] = {};
+    const healing: Save['healing'] = {};
+    for (const id of collection.filter(isTrainable)) {
+      const { stage, path } = data.upgrades?.[id] ?? {};
+      if ((stage === 2 || stage === 3) && (path === 'a' || path === 'b')) upgrades[id] = { stage, path };
+      const times = data.healing?.[id];
+      if (Array.isArray(times)) healing[id] = times.map(count).filter(Boolean).slice(0, MAX_COPIES);
+    }
+    return {
+      records,
+      collection,
+      deck,
+      copies,
+      meat: count(data.meat),
+      dry: count(data.dry),
+      buildings,
+      upgrades,
+      healing,
+      pitSince: count(data.pitSince),
+      skipped: count(data.skipped),
+    };
   } catch {
     return newSave(); // gesperrter oder kaputter Speicher: neu anfangen statt abstürzen
   }

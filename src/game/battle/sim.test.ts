@@ -149,8 +149,8 @@ test('Markierte Ziele nehmen genau einmal 50 % mehr Schaden', () => {
   const sim = duel([['grabenbrecher', 2, 0]], [['schlammwanst', 2, 0]]);
   const tank = of(sim, 'b', 'schlammwanst');
   tank.marked = true;
-  sim['strike'](tank, 10);
-  sim['strike'](tank, 10);
+  sim['strike'](of(sim, 'a', 'grabenbrecher'), tank, 10);
+  sim['strike'](of(sim, 'a', 'grabenbrecher'), tank, 10);
   expect(tank.maxHp - tank.hp).toBe(25);
 });
 

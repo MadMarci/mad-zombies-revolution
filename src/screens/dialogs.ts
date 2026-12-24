@@ -1,10 +1,13 @@
+import { clockOf, readyCount, settle } from '../game/buildings';
 import { countSpecialists, DECK_SIZE, MAX_COPIES, setCopies } from '../game/deck';
 import { LEVELS } from '../game/levels';
 import { HAND_SIZE, RULES } from '../game/battle/sim';
 import { newSave, storeSave } from '../game/save';
 import { COMBOS, UNITS, type UnitId } from '../game/units';
+import { isTrainable, PATHS, powerOf } from '../game/upgrades';
 import type { Game } from '../main';
 import { html } from './html';
+import { pips } from './icons';
 
 /** Fenster über dem Spiel. Verschwindet beim Schließen wieder aus der Seite. */
 export function openDialog(title: string, body: string): HTMLDialogElement {
@@ -38,18 +41,20 @@ export function openDeck(game: Game, changed: () => void): void {
       <p>${DECK_SIZE} Zombies ziehen mit in den Kampf, jede Sorte höchstens ${MAX_COPIES} Mal. Freie Plätze füllen Schlurfer auf.</p>
       <ul class="cards">${ids
         .map((id) => {
-          const unit = UNITS[id];
+          const upgrade = game.save.upgrades[id];
+          const { data: unit, stage } = powerOf(id, upgrade);
           if (!collection.includes(id)) {
             const level = LEVELS.find((l) => l.reward === id);
             return `<li class="card locked">${face(game, id, false)}<div><b>Unbekannt</b><p>Wartet hier: ${level?.name}. Mit Glück liegt er auch in einem Sarg.</p></div></li>`;
           }
           const count = id === 'schlurfer' ? DECK_SIZE - used : (deck[id] ?? 0);
           return `<li class="card">${face(game, id)}
-            <div><b>${unit.name}</b> <span>${unit.role}</span>
+            <div><b>${unit.name}</b> <span>${unit.role}</span> ${isTrainable(id) ? pips(stage) : ''}
               <p>${unit.text}</p>
               ${unit.special ? `<p><b>${unit.special.name}:</b> ${unit.special.text}</p>` : ''}
-              <p class="stats">${unit.hp} Leben, ${unit.damage} Schaden, ${unit.cooldown} s Nachschub</p>
-              ${id === 'schlurfer' ? '' : `<p class="stats">${game.save.copies[id] ?? 0} Exemplare gesammelt</p>`}
+              ${upgrade && isTrainable(id) ? `<p><b>Weg ${PATHS[id][upgrade.path].name}:</b> ${PATHS[id][upgrade.path].stages[upgrade.stage].text}</p>` : ''}
+              <p class="stats">${unit.hp} Leben, ${unit.damage.toLocaleString('de')} Schaden, ${unit.cooldown} s Nachschub</p>
+              ${id === 'schlurfer' ? '' : `<p class="stats">${game.save.copies[id] ?? 0} Exemplare, ${readyCount(game.save, id, clockOf(game.save))} von ${MAX_COPIES} bereit</p>`}
             </div>
             <div class="count">${
               id === 'schlurfer'
@@ -84,6 +89,7 @@ export function openDeck(game: Game, changed: () => void): void {
         return;
       }
       Object.assign(game.save, newSave());
+      settle(game.save, clockOf(game.save));
       game.level = 0;
       storeSave(game.storage, game.save);
       changed();
@@ -101,6 +107,7 @@ export function openRules(): void {
       <li><b>Kämpfen:</b> Alle laufen und kämpfen von selbst. Der gelbe Balken lädt den Special Move auf, der dann automatisch auslöst.</li>
       <li><b>Nachsetzen:</b> Unten rücken Zombies nach, höchstens ${HAND_SIZE} auf einmal. Setz sie jederzeit auf ein freies Feld.</li>
       <li><b>Verloren:</b> Wer ${RULES.emptySeconds} Sekunden lang niemanden auf dem Feld hat, verliert. Solange dein Feld leer ist, kommt kein Nachschub. Heb dir also eine Karte auf.</li>
+      <li><b>Danach:</b> Wer überlebt, ist sofort wieder bereit. Gefallene wachsen in ihrer Kaserne nach, solange springen Schlurfer ein.</li>
       <li><b>Tank:</b> Wer direkt hinter Schlammwanst steht, kann nicht einzeln angegriffen werden.</li>
       <li><b>Gift (grüner Balkenrand):</b> schadet über Zeit und springt beim Tod auf Nachbarn über.</li>
       <li><b>Markiert (roter Balkenrand):</b> der nächste Treffer macht 50 % mehr Schaden.</li>

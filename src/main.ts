@@ -1,5 +1,6 @@
 import '@fontsource/new-rocker/latin-400.css';
 import './style.css';
+import { clockOf, settle } from './game/buildings';
 import type { LevelId } from './game/levels';
 import { loadSave, nextLevel, type Save } from './game/save';
 import { baseScreen } from './screens/base';
@@ -38,6 +39,7 @@ const world = createWorld();
 if (world) {
   await loadModels();
   const save = loadSave(localStorage);
+  settle(save, clockOf(save));
   const game: Game = { world, save, storage: localStorage, level: nextLevel(save), justCleared: null, entered: false };
   createScreenManager<ScreenName>(app, {
     base: (go) => baseScreen(game, go),

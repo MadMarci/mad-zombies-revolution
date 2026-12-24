@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { clockOf, missingCount } from '../game/buildings';
 import { LEVELS, TEASERS, type Level, type PlaceId, type Teaser } from '../game/levels';
 import { clock, COFFIN_NAMES, coffinFor, COFFINS, contentsOf, KNOWN_BONUS, meatOf, PITY } from '../game/rewards';
 import { isCleared, isOpen } from '../game/save';
@@ -142,6 +143,7 @@ function openLevel(game: Game, level: Level, start: (level: Level) => void): voi
   const cleared = isCleared(save, level.id);
   const best = save.records[level.id];
   const bestCoffin = best ? coffinFor(level, best) : null;
+  const missing = missingCount(save, clockOf(save));
   const joins = !cleared && level.reward;
   const known = level.reward && save.collection.includes(level.reward);
   const times = { blood: `unter ${clock(level.blood)}`, iron: `unter ${clock(level.iron)}`, wood: 'jeder Sieg' };
@@ -166,6 +168,7 @@ function openLevel(game: Game, level: Level, start: (level: Level) => void): voi
         <p class="meat">${meatIcon()}<b>+${meatOf(level)}</b> Gammelfleisch je Sieg</p>
       </div>
     </div>
+    ${missing && open ? `<p class="hint absent">${missing === 1 ? 'Ein Zombie aus deinem Deck wächst' : `${missing} Zombies aus deinem Deck wachsen`} noch nach. Solange ${missing === 1 ? 'springt ein Schlurfer' : 'springen Schlurfer'} ein.</p>` : ''}
     <button class="button big wide" type="button" data-start-level ${open ? '' : 'disabled'}>${open ? 'In den Kampf' : `Schaff zuerst: ${level.after.map(placeName).join(' oder ')}`}</button>`,
   );
   const button = dialog.querySelector<HTMLButtonElement>('[data-start-level]')!;
