@@ -1,4 +1,4 @@
-import type { Vector3 } from 'three';
+import { Vector3 } from 'three';
 import { RULES } from '../game/battle/sim';
 import type { UnitId } from '../game/units';
 import type { Effects } from './effects';
@@ -18,6 +18,8 @@ export interface Blow {
 /** Ein Feld ist in der Welt ungefähr so breit. */
 const FIELD = 1.45;
 const high = (at: Vector3, y: number) => at.clone().setY(y);
+/** Kurz vor dem Gesicht, damit nichts aus dem Hinterkopf fliegt. */
+const mouth = ({ from, facing }: Blow) => new Vector3(from.x + Math.sin(facing) * 0.3, 1.05, from.z + Math.cos(facing) * 0.3);
 const between = ({ from, to }: Blow, share: number, y: number) => from.clone().lerp(to, share).setY(y);
 
 export const ATTACKS: Record<UnitId, (blow: Blow) => void> = {
@@ -31,7 +33,7 @@ export const ATTACKS: Record<UnitId, (blow: Blow) => void> = {
     blow.fx.burst(high(blow.to, 0.2), 0x8a6f45, 8, 0.9);
     blow.fx.shockwave(blow.to, 0xb08a4c, 0.8, 280);
   },
-  siffer: ({ fx, from, to }) => void fx.glob(high(from, 1.05), high(to, 0.7), 0x9be84a, 0.13, 0.8, 330),
+  siffer: (blow) => void blow.fx.glob(mouth(blow), high(blow.to, 0.7), 0x9be84a, 0.13, 0.8, 330),
   knochenschuetze: ({ fx, from, to }) => {
     fx.tracer(high(from, 0.85), high(to, 0.8), 0xffe9a8, 0.09);
     fx.pow(high(to, 0.8), 0xffe9a8, 0.45);
@@ -59,7 +61,7 @@ export const SPECIALS: Record<Exclude<UnitId, 'schlurfer' | 'blindgaenger' | 'ro
     fx.burst(high(from, 0.2), 0x8a6f45, 16, 1.4);
     stage.rumble(0.07);
   },
-  siffer: ({ fx, from, to }) => void fx.glob(high(from, 1.05), high(to, 0.4), 0xb6ff3a, 0.32, 2, 480),
+  siffer: (blow) => void blow.fx.glob(mouth(blow), high(blow.to, 0.4), 0xb6ff3a, 0.32, 2, 480),
   knochenschuetze: ({ fx, stage, from, to }) => {
     fx.tracer(high(from, 0.8), high(to, 0.8), 0xff4a5e, 0.22, 420);
     fx.pow(high(to, 0.85), 0xff4a5e, 1.1);
