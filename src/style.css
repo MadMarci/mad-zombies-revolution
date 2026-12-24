@@ -1,0 +1,123 @@
+:root {
+  --night: #12160f;
+  --moss: #26301d;
+  --slime: #b4e35a;
+  --bone: #fff6d8;
+  --blood: #e5533d;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: radial-gradient(circle at 50% 45%, var(--moss), var(--night) 70%) fixed var(--night);
+  color: var(--bone);
+  font: 1.125rem/1.5 system-ui, sans-serif;
+}
+
+.screen {
+  min-height: 100svh;
+  max-width: 28rem;
+  margin: auto;
+  padding: max(1.5rem, env(safe-area-inset-top)) 1.5rem max(1rem, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  text-align: center;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1 {
+  font: 900 clamp(2.4rem, 13.5vw, 4rem) / 0.95 Impact, 'Arial Narrow', system-ui, sans-serif;
+  text-transform: uppercase;
+  color: var(--slime);
+  text-shadow: 0 4px 0 #3f5523;
+}
+
+h1 span {
+  display: block;
+}
+
+h1 span:first-child {
+  color: var(--blood);
+  text-shadow: 0 4px 0 #6d2115;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--bone);
+  outline-offset: 4px;
+}
+
+.zombie {
+  width: min(58vw, 36svh, 15rem);
+  padding: 0;
+  background: none;
+}
+
+.zombie svg {
+  display: block;
+  width: 100%;
+  transform-origin: 50% 100%;
+  animation: sway 3s ease-in-out infinite alternate;
+}
+
+.zombie.hit svg {
+  animation: hit 0.45s ease-out, sway 3s 0.45s ease-in-out infinite alternate;
+}
+
+.play {
+  width: 100%;
+  min-height: 3.75rem;
+  border-radius: 1rem;
+  background: var(--slime);
+  color: var(--night);
+  font-size: 1.375rem;
+  font-weight: 800;
+  box-shadow: 0 5px 0 #6b8d2b;
+}
+
+.play:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 #6b8d2b;
+}
+
+.build {
+  font-size: 0.875rem;
+  opacity: 0.7;
+}
+
+@keyframes sway {
+  from { transform: rotate(-3deg); }
+  to { transform: rotate(3deg); }
+}
+
+@keyframes hit {
+  25% { transform: scale(1.12, 0.82) rotate(-7deg); }
+  60% { transform: scale(0.94, 1.08) rotate(6deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zombie svg,
+  .zombie.hit svg {
+    animation: none;
+  }
+}
