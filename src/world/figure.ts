@@ -21,6 +21,8 @@ export interface Figure {
   puff: number;
   attack(): void;
   special(): void;
+  /** Schießt aus dem Boden. Fehlt, wenn die Figur das schon in ihrem Special zeigt. */
+  emerge?(): void;
   /** Zuckt und leuchtet kurz auf. */
   hit(): void;
   /** Spielt das Sterben ab und sagt, wie viele Sekunden es dauert. */
@@ -38,7 +40,13 @@ export interface Figure {
 
 /** Abweichungen fertiger Modelle: `size` = Größe im Spiel, `stride` = Tempo, zu dem walk in Originalgröße passt. */
 const BUILD: Partial<Record<FigureId, { size: number; stride: number }>> = {
-  siffer: { size: 1.05, stride: 0.8 },
+  siffer: { size: 1.05, stride: 0.61 },
+  schlurfer: { size: 1, stride: 0.56 },
+  grabenbrecher: { size: 1.12, stride: 0.98 },
+  schlammwanst: { size: 1.15, stride: 0.36 },
+  knochenschuetze: { size: 1.08, stride: 0.75 },
+  rohrkriecher: { size: 1, stride: 1.26 },
+  blindgaenger: { size: 1, stride: 0.83 },
   schlot: { size: 1.4, stride: 0.7 },
 };
 export const sizeOf = (id: FigureId): number => (modelOf(id) && BUILD[id]?.size) || 0.86;
