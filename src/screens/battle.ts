@@ -46,7 +46,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
   );
   const opponent = new Opponent(battle, 'b', level.enemyDelay);
   const views = new Map<number, View>();
-  /** Gefallene, die noch umfallen und versinken. */
+  /** Gefallene, die noch umfallen und sich auflösen. */
   const corpses = new Set<Figure>();
   /** Von einer Explosion getroffen: fällt erst, wenn es knallt. */
   const blasted = new Set<number>();
@@ -616,9 +616,14 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
     if (delay) await stage.wait(delay);
     const seconds = figure.die();
     await stage.wait(seconds * 600);
-    fx.burst(figure.root.position.clone().setY(0.15), 0x8a7a5a, 9, 0.9);
-    await stage.wait(seconds * 400 + 700);
-    await stage.tween(600, (t) => figure.root.position.setY(-t * 1.1));
+    fx.burst(figure.middle().setY(0.15), 0x8a7a5a, 9, 0.9);
+    await stage.wait(seconds * 400 + 250);
+    const middle = figure.middle();
+    let wisps = 0;
+    await stage.tween(1100, (t) => {
+      figure.dissolve(t);
+      for (; wisps < t * 12; wisps++) fx.wisp(middle, figure.remains.color, figure.remains.rise);
+    });
     corpses.delete(figure);
     figure.dispose();
   }

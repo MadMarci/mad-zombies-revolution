@@ -43,6 +43,19 @@ export class Effects {
     }
   }
 
+  /** Eine Schwade, die aufsteigt, größer wird und verweht. */
+  wisp(at: Vector3, color: number, rise: number): void {
+    const puff = glowSprite(color, 0);
+    const start = at.clone().add(new Vector3((Math.random() - 0.5) * 0.9, Math.random() * 0.2, (Math.random() - 0.5) * 0.7));
+    const drift = (Math.random() - 0.5) * 0.5;
+    const size = 0.35 + Math.random() * 0.35;
+    void this.play(puff, 800 + Math.random() * 500, (t) => {
+      puff.position.set(start.x + drift * t, start.y + rise * t, start.z);
+      puff.scale.setScalar(size * (0.6 + t));
+      puff.material.opacity = 0.4 * Math.sin(t * Math.PI);
+    });
+  }
+
   /** Gezackter Comic-Stern beim Aufprall. */
   pow(at: Vector3, color: number, size = 1): void {
     const star = new Sprite(new SpriteMaterial({ map: starTexture(), color, depthWrite: false, depthTest: false, rotation: Math.random() * 6 }));
