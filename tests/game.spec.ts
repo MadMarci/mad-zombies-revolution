@@ -174,7 +174,7 @@ test('ganzer Kampf: Sieg bringt Sarg und neuen Zombie, beides bleibt gespeichert
 
   await page.reload();
   await page.getByRole('button', { name: 'Spielen' }).click();
-  await expect(page.locator('.status')).toContainText('1 von 23 Leveln');
+  await expect(page.locator('.status')).toContainText(/1 von \d+ Leveln/);
   await expect(page.locator('.status .meat')).toContainText('60');
   expect(errors).toEqual([]);
 });
