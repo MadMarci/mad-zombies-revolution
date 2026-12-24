@@ -19,6 +19,8 @@ import { coffinIcon, pips } from './icons';
 import { fallenNote } from './buildings';
 import { spoilsView } from './spoils';
 
+/** Erst wer so viele Sekunden am Stück läuft, setzt sich in Gang. Kleine Rempler im Gedränge zucken sonst. */
+const NUDGE = 0.15;
 /** So lange zittert ein Blindgänger, bevor es knallt. */
 const FUSE = 420;
 
@@ -27,6 +29,8 @@ interface View {
   figure: Figure;
   bar: HTMLElement;
   marks: Marks;
+  /** Sekunden, die er schon am Stück läuft. */
+  afoot: number;
   /** Von hier wurde er zuletzt geworfen. */
   thrownFrom?: Vector3;
   /** Zuletzt gezeigte Werte, damit nur Änderungen die Seite anfassen. */
@@ -302,7 +306,8 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
         turnTo(body, Math.atan2(to.x - body.position.x, to.z - body.position.z), dt);
       }
       const { figure } = view;
-      figure.walking += ((fighter.moving ? 1 : 0) - figure.walking) * Math.min(1, dt * 10);
+      view.afoot = fighter.moving ? view.afoot + dt : 0;
+      figure.walking += ((view.afoot > NUDGE ? 1 : 0) - figure.walking) * Math.min(1, dt * 8);
       if (fighter.taunting > 0) figure.puff = 0.8;
       figure.update(dt, time);
       const aura = fighter.taunting > 0 ? AURAS.taunt : fighter.encore > 0 ? AURAS.encore : null;
@@ -333,7 +338,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
     find('.bars').append(bar);
     const marks = new Marks(FIELD / scaleOf(fighter));
     figure.root.add(marks.object);
-    const view = { side: fighter.side, figure, bar, marks, shown: '' };
+    const view = { side: fighter.side, figure, bar, marks, afoot: 0, shown: '' };
     views.set(fighter.id, view);
     return view;
   }

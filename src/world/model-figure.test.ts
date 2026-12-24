@@ -61,7 +61,7 @@ test('fehlende Animationen und zwei Figuren aus einem Modell stören nicht', () 
   expect(meshes).toBe(2); // Körper und Außenlinie
 });
 
-test('Schritte richten sich nach dem echten Tempo', () => {
+test('Schritte richten sich nach dem echten Tempo, laufen aber höchstens anderthalbmal so schnell ab', () => {
   const walk = new AnimationClip('walk', 100, [new NumberKeyframeTrack('hips.position[x]', [0, 100], [0, 100])]);
   const figure = new ModelFigure({ ...model([]), animations: [walk] });
   figure.walking = 1;
@@ -79,7 +79,8 @@ test('Schritte richten sich nach dem echten Tempo', () => {
     return (hips(figure) - before + 100) % 100;
   };
   expect(steps(0.8)).toBeCloseTo(1, 1);
-  expect(steps(1.6)).toBeCloseTo(2, 1);
+  expect(steps(1.04)).toBeCloseTo(1.3, 1);
+  expect(steps(1.6)).toBeCloseTo(1.5, 1);
 });
 
 test('Mitte des Körpers folgt dem Skelett, auch wenn die Figur beim Sterben wegfällt', () => {
