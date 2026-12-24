@@ -5,7 +5,6 @@ import {
   buildObstacle,
   collect,
   giveSupplies,
-  isBuilt,
   PIT_RATE,
   pitContent,
   pitSize,
@@ -18,50 +17,31 @@ import { newSave, storeSave } from '../game/save';
 import { isTrainable, MAX_STAGE } from '../game/upgrades';
 import { UNITS, type UnitId } from '../game/units';
 import type { Game } from '../main';
-import { openDecks } from './decks';
 import { ask, openDialog } from './dialogs';
 import { meatIcon, pips, statIcons } from './icons';
-import { liveBody, meter, trainees } from './unit';
+import { liveBody, meter } from './unit';
 
 const minutes = (ms: number) => Math.round(ms / 60_000);
-/** Fenster eines Gebäudes. `changed` läuft nach jeder Änderung, damit die Basis dahinter mitzieht. */
-export function openBuilding(game: Game, id: BuildingId, changed: () => void): void {
+/** Fenster der Fleischgrube. `changed` läuft nach jeder Änderung, damit die Basis dahinter mitzieht. */
+export function openPit(game: Game, changed: () => void): void {
   const { save } = game;
-  const { name, units } = BUILDINGS[id];
-  const dialog = openDialog(name, '');
-  dialog.classList.add('building');
-  liveBody(game, dialog, {
-    view: (now, sure) => `
-      <div class="works">
-        <p class="effect">${isBuilt(save, id) ? effect(game, id) : 'Verschüttet, bis der erste passende Zombie da ist.'}</p>
-        ${isBuilt(save, id) ? upgradeBox(game, id) : ''}
-      </div>
-      ${id === 'grube' ? pitBox(game, now) : ''}
-      ${id === 'gruft' ? '<button class="button wide" type="button" data-open-deck>Decks und Sammlung</button>' : ''}
-      ${units ? trainees(game, units, now, sure) : ''}`,
-    act(data, now) {
-      if (data.openDeck !== undefined) {
-        dialog.close();
-        openDecks(game, changed);
-        return false;
-      }
-      if (data.build !== undefined) return build(save, id, now);
-      return data.collect !== undefined && collect(save, now) > 0;
-    },
-    stale(body, now) {
-      const pit = body.querySelector<HTMLElement>('[data-pit]');
-      return !!pit && Number(pit.dataset.pit) !== pitContent(save, now);
-    },
+  liveBody(game, openDialog(BUILDINGS.grube.name, ''), {
+    view: (now) => `${buildBox(game, 'grube')}${pitBox(game, now)}`,
+    act: (data, now) => (data.build !== undefined ? build(save, 'grube', now) : data.collect !== undefined && collect(save, now) > 0),
+    stale: (body, now) => Number(body.querySelector<HTMLElement>('[data-pit]')!.dataset.pit) !== pitContent(save, now),
     changed,
   });
 }
+
+/** Stufe, Wirkung und Ausbau-Knopf (`data-build`) eines Gebäudes. */
+export const buildBox = (game: Game, id: BuildingId): string =>
+  `<div class="works"><p class="effect">${effect(game, id)}</p>${upgradeBox(game, id)}</div>`;
 
 /** Was das Gebäude jetzt bringt und was nach dem Ausbau. */
 function effect({ save }: Game, id: BuildingId): string {
   const stage = stageOf(save, id);
   const next = stage < MAX_STAGE ? ((stage + 1) as 2 | 3) : null;
   const gain = (icon: string, value: (stage: 1 | 2 | 3) => string) => `${icon}<b>${value(stage)}</b>${next ? ` ➜ <b class="better">${value(next)}</b>` : ''}`;
-  if (id === 'gruft') return next ? `Erlaubt allen Gebäuden Stufe ${next}` : 'Alle Gebäude dürfen auf Stufe 3';
   if (id === 'grube') return gain(meatIcon(), (s) => `${PIT_RATE[s]} pro Stunde`);
   return gain(statIcons.time, (s) => `${minutes(BREED_TIME[s])} Min.`);
 }
@@ -71,7 +51,7 @@ function upgradeBox({ save }: Game, id: BuildingId): string {
   const obstacle = buildObstacle(save, id);
   if (stage === MAX_STAGE) return `<div class="upgrade">${pips(stage)}</div>`;
   const next = (stage + 1) as 2 | 3;
-  const why = obstacle?.need === 'gruft' ? `Erst Hauptgruft auf Stufe ${obstacle.stage}` : obstacle?.need === 'meat' ? `Es fehlen ${obstacle.missing}` : '';
+  const why = obstacle?.need === 'kaserne' ? `Erst Kaserne auf Stufe ${obstacle.stage}` : obstacle?.need === 'meat' ? `Es fehlen ${obstacle.missing}` : '';
   return `<div class="upgrade">${pips(stage)}
     <button class="button big" type="button" data-build ${obstacle ? 'disabled' : ''}>Stufe ${next} <span class="price">${meatIcon()}${BUILDINGS[id].cost[next]}</span></button>
     ${why ? `<small>${why}</small>` : ''}</div>`;

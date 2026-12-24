@@ -1,15 +1,15 @@
-import { barracksOf, BUILDINGS, clockOf, readyCount, trainObstacle, unitStage } from '../game/buildings';
+import { allGrowing, build, BUILDINGS, readyCount, trainObstacle, unitStage } from '../game/buildings';
 import { countSpecialists, DECK_SIZE, maxCopies, setCopies, type DeckCounts } from '../game/deck';
 import { activeDeck, DECK_SLOTS, deckName, NAME_LENGTH, storeSave, type Save } from '../game/save';
 import { COMBOS, UNITS, type UnitId } from '../game/units';
 import { copiesFor, isTrainable, MAX_STAGE, PATHS, type TrainableId } from '../game/upgrades';
 import type { Game } from '../main';
+import { buildBox } from './buildings';
 import { ask, face, openDialog } from './dialogs';
 import { escapeText } from './html';
 import { pips, statIcons } from './icons';
-import { meter, missingFaces, openUnit } from './unit';
+import { countdown, liveBody, meter, missingFaces, openUnit } from './unit';
 
-type Tab = 'decks' | 'upgrades';
 const IDS = Object.keys(UNITS) as UnitId[];
 const SLOTS = Array.from({ length: DECK_SLOTS }, (_, slot) => slot);
 
@@ -32,38 +32,11 @@ export const deckOptions = (save: Save): string =>
     .map((slot) => `<option value="${slot}" ${slot === save.active ? 'selected' : ''}>${escapeText(deckName(save, slot))}</option>`)
     .join('');
 
-/** Register "Decks": Decks zusammenstellen und alle Zombies aufwerten, unabhängig von der Basis. */
-export function openDecks(game: Game, changed: () => void): void {
+/** Die Kaserne: alle Truppen an einem Ort, mit Decks, Nachzucht und Ausbau. */
+export function openTroops(game: Game, changed: () => void): void {
   const { save } = game;
-  const dialog = openDialog('Decks', '');
-  dialog.classList.add('decks');
+  const dialog = openDialog(BUILDINGS.kaserne.name, '');
   const body = dialog.querySelector('.panel-body')!;
-  const tabs = document.createElement('div');
-  tabs.className = 'tabs';
-  dialog.querySelector('header h2')!.after(tabs);
-  let tab: Tab = 'decks';
-
-  const render = () => {
-    const offers = IDS.filter((id) => !trainObstacle(save, id)).length;
-    tabs.innerHTML = `
-      <button class="button" type="button" data-tab="decks" aria-pressed="${tab === 'decks'}">Decks</button>
-      <button class="button" type="button" data-tab="upgrades" aria-pressed="${tab === 'upgrades'}">Upgrades${offers ? ` <span class="badge">${offers}</span>` : ''}</button>`;
-    body.innerHTML = tab === 'decks' ? deckTab(game) : upgradeTab(game);
-  };
-  const commit = () => {
-    storeSave(game.storage, save);
-    changed();
-    render();
-  };
-
-  tabs.addEventListener('click', (event) => {
-    const next = (event.target as Element).closest<HTMLElement>('[data-tab]')?.dataset.tab as Tab | undefined;
-    if (!next) return;
-    tab = next;
-    render();
-    dialog.scrollTop = 0;
-    tabs.querySelector<HTMLElement>(`[data-tab="${tab}"]`)!.focus();
-  });
   // Nur die Beschriftung nachziehen: Ein Neubau würde beim Tippen das Feld wegnehmen.
   body.addEventListener('input', (event) => {
     activeDeck(save).name = (event.target as HTMLInputElement).value.slice(0, NAME_LENGTH);
@@ -71,42 +44,53 @@ export function openDecks(game: Game, changed: () => void): void {
     storeSave(game.storage, save);
     changed();
   });
-  body.addEventListener('click', (event) => {
-    const button = (event.target as Element).closest<HTMLButtonElement>('button');
-    if (!button || button.disabled) return;
-    const { slot, change, unit, clear } = button.dataset;
-    if (slot) {
-      save.active = Number(slot);
-      commit();
-      body.querySelector<HTMLElement>(`[data-slot="${slot}"]`)!.focus();
-    } else if (change) {
-      const [id, step] = change.split(':') as [UnitId, string];
+  liveBody(game, dialog, {
+    view: (now) => troops(game, now),
+    act({ slot, change, clear, build: upgrade }, now) {
       const deck = activeDeck(save);
-      deck.cards = setCopies(deck.cards, id, (deck.cards[id] ?? 0) + Number(step));
-      commit();
-      body.querySelector<HTMLElement>(`[data-change="${change}"]`)?.focus();
-    } else if (unit) {
-      openUnit(game, unit as UnitId, () => {
-        changed();
-        render();
-      });
-    } else if (clear !== undefined && ask(button, 'Wirklich leeren?')) {
-      activeDeck(save).cards = {};
-      commit();
-    }
+      if (upgrade !== undefined) return build(save, 'kaserne', now);
+      if (slot) save.active = Number(slot);
+      else if (change) {
+        const [id, step] = change.split(':') as [UnitId, string];
+        deck.cards = setCopies(deck.cards, id, (deck.cards[id] ?? 0) + Number(step));
+      } else if (clear !== undefined) {
+        const button = body.querySelector<HTMLElement>('[data-clear]')!;
+        if (!ask(button, 'Wirklich leeren?')) return false;
+        deck.cards = {};
+      } else return false;
+      return true;
+    },
+    changed,
   });
-  render();
 }
 
-function deckTab(game: Game): string {
+/** Das Labor: alle Verbesserungen der Zombies. */
+export function openLab(game: Game, changed: () => void): void {
+  const render = liveBody(game, openDialog('Labor', ''), {
+    view: () => upgrades(game),
+    act({ unit }) {
+      if (unit) {
+        openUnit(game, unit as UnitId, () => {
+          changed();
+          render();
+        });
+      }
+      return false;
+    },
+    changed,
+  });
+}
+
+function troops(game: Game, now: number): string {
   const { save } = game;
   const { name, cards } = activeDeck(save);
   const used = countSpecialists(cards);
-  const now = clockOf(save);
   const combos = COMBOS.filter(({ units }) => units.every((id) => save.collection.includes(id)))
     .map((combo) => `<li><b>${combo.name}</b> (${combo.units.map((id) => UNITS[id].name).join(' + ')}): ${combo.text}</li>`)
     .join('');
+  const waiting = allGrowing(save, now);
   return `
+    ${waiting.length ? `<p class="effect">${statIcons.time}<b data-until="${waiting[0]}">${countdown(waiting[0], now)}</b> <span>${waiting.length} ${waiting.length === 1 ? 'wächst' : 'wachsen'} nach</span> <button class="link" type="button" data-hurry>Sofort (Test)</button></p>` : ''}
     <div class="slots" role="group" aria-label="Deck wählen">${SLOTS.map((slot) => {
       const size = countSpecialists(save.decks[slot].cards);
       return `<button type="button" data-slot="${slot}" aria-pressed="${slot === save.active}"><b>${escapeText(deckName(save, slot))}</b><small>${size ? `${size} / ${DECK_SIZE}` : 'leer'}</small></button>`;
@@ -127,16 +111,19 @@ function deckTab(game: Game): string {
       })
       .join('')}</ul>
     ${missingFaces(game, IDS)}
+    ${buildBox(game, 'kaserne')}
     ${combos ? `<details><summary>Kombos</summary><ul class="combos">${combos}</ul></details>` : ''}`;
 }
 
-function upgradeTab(game: Game): string {
+function upgrades(game: Game): string {
   const { save } = game;
   const ids = IDS.filter(isTrainable);
   const known = ids.filter((id) => save.collection.includes(id));
   // Wer gerade aufwerten kann, steht vorn. Schlurfer haben keine Stufen, aber auch ihre Werte soll man nachlesen können.
   const order = [...known.filter((id) => !trainObstacle(save, id)), ...known.filter((id) => trainObstacle(save, id))];
-  return `
+  // Einmal oben statt an jedem Zombie, denn alle hängen an derselben Kaserne.
+  const blocked = known.map((id) => trainObstacle(save, id)).filter((obstacle) => obstacle?.need === 'kaserne');
+  return `${blocked.length ? `<p class="hint">Für Stufe ${Math.min(...blocked.map(({ stage }) => stage))} erst die Kaserne ausbauen</p>` : ''}
     <ul class="tiles-list">${order.map((id) => upgradeTile(game, id)).join('')}
       <li><button class="unit-tile about" type="button" data-unit="schlurfer">${face(game, 'schlurfer')}<span><b>${UNITS.schlurfer.name}</b></span></button></li></ul>
     ${missingFaces(game, ids)}`;
@@ -149,13 +136,7 @@ function upgradeTile(game: Game, id: TrainableId): string {
   const path = save.upgrades[id]?.path;
   const obstacle = trainObstacle(save, id);
   const need = stage < MAX_STAGE ? copiesFor(id, (stage + 1) as 2 | 3) : 0;
-  const state = !obstacle
-    ? 'Bereit!'
-    : obstacle.need === 'barracks'
-      ? `Erst ${BUILDINGS[barracksOf(id)!].short} auf Stufe ${obstacle.stage}`
-      : obstacle.need === 'copies'
-        ? ''
-        : 'Höchste Stufe';
+  const state = obstacle ? (stage === MAX_STAGE ? 'Höchste Stufe' : '') : 'Bereit!';
   return `<li><button class="unit-tile about${obstacle ? '' : ' offer'}" type="button" data-unit="${id}">${face(game, id)}
     <span><b>${UNITS[id].name}</b>${pips(stage)}${path ? `<small>${PATHS[id][path].name}</small>` : ''}${need ? meter(own, need, `${own} / ${need}`) : ''}${state ? `<small class="state">${state}</small>` : ''}</span></button></li>`;
 }

@@ -1,15 +1,16 @@
-import { BARRACKS_IDS, BUILDING_IDS, BUILDINGS, clockOf, collect, growing, hasOffer, isBuilt, pitContent, pitSize, stageOf, type BarracksId, type BuildingId } from '../game/buildings';
+import { allGrowing, buildObstacle, clockOf, collect, pitContent, pitSize, stageOf, trainable } from '../game/buildings';
 import { activeDeck, storeSave } from '../game/save';
 import type { UnitId } from '../game/units';
 import type { Game, ScreenName } from '../main';
 import type { PlaceId } from '../world/base';
-import { openBuilding, openProfile } from './buildings';
-import { openDecks } from './decks';
+import { openPit, openProfile } from './buildings';
+import { openLab, openTroops } from './decks';
 import { html } from './html';
-import { meatIcon, menuIcons } from './icons';
+import { meatIcon } from './icons';
 import { countdown } from './unit';
 
-const PLACES: readonly PlaceId[] = [...BUILDING_IDS, 'gate'];
+const PLACES: Record<PlaceId, string> = { kaserne: 'Kaserne', labor: 'Labor', grube: 'Fleischgrube', gate: 'Kämpfen' };
+const PLACE_IDS = Object.keys(PLACES) as PlaceId[];
 /** Mehr Zombies laufen auf der Basis nicht herum, sonst verdecken sie die Häuser. */
 const HERD_SIZE = 6;
 
@@ -41,45 +42,36 @@ export function baseScreen(game: Game, go: (name: ScreenName) => void): Node {
         <p class="build">Version ${__BUILD__}</p>
       </div>
       <div class="home">
-        ${PLACES.map((id) => {
-          const name = id === 'gate' ? 'Kämpfen' : BUILDINGS[id].short;
-          return `<button class="place" type="button" data-place="${id}" aria-label="${name}"></button><p class="tag"><b>${name}</b><small></small></p>`;
-        }).join('')}
+        ${PLACE_IDS.map((id) => `<button class="place" type="button" data-place="${id}" aria-label="${PLACES[id]}"></button><p class="tag"><b>${PLACES[id]}</b><small></small></p>`).join('')}
         <button class="harvest" type="button" data-harvest aria-label="Gammelfleisch einsammeln" hidden>${meatIcon()}<b></b></button>
         <button class="status" type="button" data-profile aria-label="Dein Profil"><img class="face" src="${world.portrait('held')}" alt="" /><span class="meat"></span></button>
-        <button class="icon-button deck-button" type="button" data-deck aria-label="Decks" title="Decks">${menuIcons.deck}</button>
       </div>
     </section>`);
   const find = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
-  const places = PLACES.map((id) => ({ id, view: find(`[data-place="${id}"]`), tag: find(`[data-place="${id}"] + .tag`) }));
+  const places = PLACE_IDS.map((id) => ({ id, view: find(`[data-place="${id}"]`), tag: find(`[data-place="${id}"] + .tag`) }));
 
   /** Häuser auf den Stand der Uhr bringen. Fasst die Seite nur bei Änderungen an. */
   let shown = '';
   const tick = () => {
     const now = clockOf(save);
     const content = pitContent(save, now);
-    const waiting = (id: BarracksId) => BUILDINGS[id].units!.flatMap((unit) => growing(save, unit, now)).sort((a, b) => a - b);
-    const states = BUILDING_IDS.map((id) => {
-      if (!isBuilt(save, id)) return { id, text: '', state: 'closed' };
-      const times = BUILDINGS[id].units ? waiting(id as BarracksId) : [];
-      return { id, text: times.length ? countdown(times[0], now) : '', state: hasOffer(save, id) ? 'offer' : '' };
-    });
-    const next = JSON.stringify([states, content]);
+    const waiting = allGrowing(save, now);
+    const offers: Partial<Record<PlaceId, boolean>> = {
+      kaserne: !buildObstacle(save, 'kaserne'),
+      labor: trainable(save).length > 0,
+      grube: !buildObstacle(save, 'grube'),
+    };
+    const time = waiting.length ? countdown(waiting[0], now) : '';
+    const look = { kaserne: stageOf(save, 'kaserne'), grube: stageOf(save, 'grube'), meat: content / pitSize(save), busy: waiting.length > 0 };
+    const next = JSON.stringify([offers, time, look]);
     if (next === shown) return;
     shown = next;
-    for (const { id, text, state } of states) {
-      const view = find(`[data-place="${id}"]`);
-      view.className = `place ${state}`;
-      view.nextElementSibling!.querySelector('small')!.textContent = text;
-    }
+    for (const id of PLACE_IDS) find(`[data-place="${id}"]`).classList.toggle('offer', !!offers[id]);
+    find('[data-place="kaserne"] + .tag small').textContent = time;
     // Erst ab einem kleinen Haufen, sonst ploppt die Blase ständig wieder auf.
     find('.harvest').hidden = content < 5;
     find('.harvest b').textContent = `+${content}`;
-    base.setLook({
-      stages: Object.fromEntries(BUILDING_IDS.map((id) => [id, isBuilt(save, id) ? stageOf(save, id) : 0])) as Record<BuildingId, 0 | 1 | 2 | 3>,
-      meat: content / pitSize(save),
-      busy: Object.fromEntries(BARRACKS_IDS.map((id) => [id, waiting(id).length > 0])) as Record<BarracksId, boolean>,
-    });
+    base.setLook(look);
   };
 
   let herd = '';
@@ -99,13 +91,18 @@ export function baseScreen(game: Game, go: (name: ScreenName) => void): Node {
     root.classList.remove('titled');
     void stage.zoom(1.35, 1, 1100);
   });
+  const open: Record<PlaceId, () => void> = {
+    kaserne: () => openTroops(game, refresh),
+    labor: () => openLab(game, refresh),
+    grube: () => openPit(game, refresh),
+    gate: () => go('map'),
+  };
   for (const { id, view } of places) {
-    view.addEventListener('click', () => (id === 'gate' ? go('map') : openBuilding(game, id, refresh)));
+    view.addEventListener('click', () => open[id]());
     // Auf dem Handy gibt es kein Drüberfahren, dort leuchtet das Haus beim Antippen auf.
     for (const event of ['pointerenter', 'focus']) view.addEventListener(event, () => base.highlight(id));
     for (const event of ['pointerleave', 'pointercancel', 'blur']) view.addEventListener(event, () => base.highlight(null));
   }
-  find('[data-deck]').addEventListener('click', () => openDecks(game, refresh));
   find('[data-profile]').addEventListener('click', () => openProfile(game, refresh));
   find('[data-harvest]').addEventListener('click', () => {
     collect(save, clockOf(save));

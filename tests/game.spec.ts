@@ -25,9 +25,8 @@ async function startLevel(page: Page, name: string): Promise<void> {
 
 test('Start auf der Basis, Deck und Karte lassen sich öffnen', async ({ page }) => {
   const errors = await open(page);
-  await page.getByRole('button', { name: 'Hauptgruft' }).click();
-  await page.getByRole('button', { name: 'Decks und Sammlung' }).click();
-  await expect(page.getByRole('heading', { name: 'Decks' })).toBeVisible();
+  await page.getByRole('button', { name: 'Kaserne' }).click();
+  await expect(page.getByRole('heading', { name: 'Kaserne' })).toBeVisible();
   await expect(page.locator('.lineup')).toContainText('20');
   await expect(page.locator('.missing li').first()).toBeVisible();
   await page.getByRole('button', { name: 'Schließen' }).click();

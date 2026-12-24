@@ -1,14 +1,11 @@
-import { Group, Mesh, PointLight, Vector3, type BufferGeometry } from 'three';
-import type { BarracksId } from '../game/buildings';
+import { Group, Mesh, PointLight, type BufferGeometry } from 'three';
 import type { Stage } from '../game/upgrades';
-import { banner, candles, Decor, gargoyle, pumpkin, sandbags, spade, streetLamp, toxicBarrel, warning, type Thing } from './decor';
+import { banner, candles, Decor, gargoyle, streetLamp, toxicBarrel, type Thing } from './decor';
 import { glowSprite } from './scenery';
-import { ball, box, cone, limb, ring, seeded, tube, type Vec } from './shapes';
+import { ball, box, cone, limb, ring, tube, type Vec } from './shapes';
 
 /** Gebäude der Basis. Jede Stufe baut sichtbar etwas an. Vorderseite bei +z. */
 
-const STONE = 0x6b7276;
-const PALE = 0x8b919b;
 const IRON = 0x3a3f4a;
 const RUST = 0x7a4630;
 const WOOD = 0x6b4a30;
@@ -24,68 +21,6 @@ const skull = (at: Vec, size: number): BufferGeometry[] => [
   box([size * 1.05, size * 0.6, size * 0.8], [at[0], at[1] - size * 0.85, at[2] + size * 0.2], BONE),
   ...[-1, 1].map((s) => ball(size * 0.3, [at[0] + s * size * 0.4, at[1] - size * 0.05, at[2] + size * 0.72], [1, 1.1, 0.6], DARK)),
 ];
-
-/** Schützengraben-Unterstand aus Baumstämmen, davor Sandsäcke. */
-const warriors = (stage: Stage): Thing => ({
-  solid: [
-    ...[0, 1, 2, 3].map((i) => tube(0.21, 0.21, 3, [0, 0.22 + i * 0.38, 0.85], i % 2 ? WOOD : 0x5b3f2a, [0, 0, Math.PI / 2], 9)),
-    box([2.8, 1.5, 1.8], [0, 0.75, -0.1], DARK_WOOD),
-    ...[-1.45, 1.45].map((x) => tube(0.17, 0.2, 2, [x, 1, 0.95], WOOD, [0, 0, x * 0.03], 9)),
-    // Wellblech, notdürftig geflickt
-    ...[-1.2, -0.4, 0.4, 1.2].map((x, i) => box([0.86, 0.09, 2.7], [x, 1.86 + (i % 2) * 0.06, 0.05], i % 2 ? RUST : 0x56606c, [0.16, 0, (i % 2 ? 1 : -1) * 0.03], { spots: 0x3d2a26 })),
-    box([0.95, 1.25, 0.2], [0, 0.63, 1.02], 0x2a1c1a),
-    box([1.25, 0.18, 0.3], [0, 1.34, 1.06], WOOD, [0, 0, 0.04]),
-    ...[-1, 1].flatMap((s) => spade().map((shape) => shape.rotateZ(s * 0.75).translate(s * -0.36, 1.45, 1.4))),
-    ...[-1, 1].flatMap((s) => sandbags(1.1).map((shape) => shape.translate(s * 1.15, 0, 1.55))),
-    ...(stage >= 2
-      ? [
-          // Ausguck auf dem Dach
-          ...[-0.55, 0.55].flatMap((x) => [-0.9, 0].map((z) => limb([x - 0.5, 1.8, z], [x * 0.85 - 0.5, 3, z], 0.07, WOOD))),
-          box([1.35, 0.12, 1.25], [-0.5, 3, -0.45], WOOD),
-          ...sandbags(1.2).map((shape) => shape.scale(0.9, 0.8, 0.9).translate(-0.5, 3.05, 0.05)),
-          cone(1.05, 0.7, [-0.5, 4.1, -0.45], ROOF, [0, Math.PI / 4, 0.05], 4),
-          ...[-0.55, 0.55].map((x) => limb([x - 0.5, 3, -0.45], [x - 0.5, 3.8, -0.45], 0.05, DARK_WOOD)),
-        ]
-      : []),
-    ...(stage === 3 ? [...skull([0, 2.05, 1.5], 0.36), ...[-1.75, 1.75].flatMap((x) => banner().map((shape) => shape.translate(x, 0, 0.9)))] : []),
-  ],
-  bright: [box([0.7, 1, 0.05], [0, 0.55, 1.13], 0xff9a3a)],
-  glows: [{ color: 0xff8a3a, at: [0, 0.7, 1.4], size: 2, opacity: 0.55 }],
-});
-
-/** Gedrungene Festung mit runder Eisentür. */
-const tanks = (stage: Stage): Thing => ({
-  solid: [
-    box([3.2, 0.3, 2.6], [0, 0.15, 0], 0x555a58, [0, 0, 0], MOSS),
-    box([2.8, 1.8, 2], [0, 1.1, -0.1], STONE, [0, 0, 0], MOSS),
-    ...[-1.35, 1.35].flatMap((x) => [0.85, -1].map((z) => box([0.6, 2.2, 0.6], [x, 1.2, z], PALE, [0, 0, -x * 0.05], MOSS))),
-    box([3, 0.2, 2.2], [0, 2.05, -0.1], PALE, [0, 0, 0], MOSS),
-    ...[-1.2, -0.6, 0, 0.6, 1.2].map((x, i) => box([0.36, 0.4, 0.34], [x, 2.35, 0.85], i % 2 ? STONE : PALE, [0, i * 0.1, 0], MOSS)),
-    tube(0.88, 0.88, 0.24, [0, 1.02, 0.95], IRON, [Math.PI / 2, 0, 0], 20),
-    tube(0.7, 0.7, 0.16, [0, 1.02, 1.08], RUST, [Math.PI / 2, 0, 0], 20),
-    ...Array.from({ length: 10 }, (_, i) => ball(0.07, [Math.cos(i * 0.628) * 0.79, 1.02 + Math.sin(i * 0.628) * 0.79, 1.08], [1, 1, 0.7], PALE)),
-    limb([-0.35, 1.02, 1.2], [0.35, 1.02, 1.2], 0.07, IRON),
-    limb([0, 0.67, 1.2], [0, 1.37, 1.2], 0.07, IRON),
-    ...[-1, 1].flatMap((s) => [0, 1, 2, 3].map((i) => ring(0.13, 0.04, [s * (0.95 + i * 0.13), 1.75 - i * 0.24, 1.18], IRON, [0, i % 2 ? 1.2 : 0.2, 0]))),
-    ...(stage >= 2
-      ? [
-          ...[0.55, 1.5].map((y) => box([2.92, 0.16, 2.12], [0, y, -0.1], IRON)),
-          ...[-1.35, 1.35].map((x) => cone(0.36, 0.9, [x * 1.02, 2.72, 0.85], IRON, [0, 0, -x * 0.08], 5)),
-          ...[-1, 1].flatMap((s) => [0.55, 1.1].map((y) => cone(0.12, 0.6, [s * 1.88, y + 0.4, 0.85], BONE, [0, 0, -s * 1.3], 5))),
-        ]
-      : []),
-    ...(stage === 3
-      ? [
-          box([1.9, 1.1, 1.3], [0, 2.7, -0.4], STONE, [0, 0, 0], MOSS),
-          box([2.1, 0.2, 1.5], [0, 3.3, -0.4], PALE),
-          ...skull([0, 2.95, 0.4], 0.5),
-          ...[-1, 1].flatMap((s) => [limb([s * 0.4, 3.2, 0.35], [s * 1.05, 3.4, 0.4], 0.13, BONE), cone(0.13, 0.7, [s * 1.2, 3.72, 0.4], BONE, [0, 0, -s * 0.35], 7)]),
-        ]
-      : []),
-  ],
-  bright: [-1.05, 1.05].map((x) => box([0.16, 0.45, 0.05], [x * 0.98, 1.35, 0.93], 0xffb845)),
-  glows: [-1.03, 1.03].map((x) => ({ color: 0xffb845, at: [x, 1.35, 1.1] as Vec, size: 0.9, opacity: 0.6 })),
-});
 
 /** Ein Kessel aus Glas, in dem es grün leuchtet. */
 const vat = (x: number, z: number, h: number, r: number): Thing => ({
@@ -105,121 +40,33 @@ const join = (...things: Thing[]): Thing => ({
   glows: things.flatMap((thing) => thing.glows ?? []),
 });
 
-/** Giftküche mit Glaskesseln, daneben der Turm der Schützen. */
-const poisoners = (stage: Stage): Thing => {
-  const height = 2 + stage * 0.3;
-  return join(
-    {
-      solid: [
-        box([1.9, 1.5, 1.7], [-0.15, 0.75, -0.2], 0x59636f, [0, 0, -0.03], { spots: 0x3f4d3a }),
-        ...[-1, 1].flatMap((s) => [
-          box([1.35, 0.13, 2.1], [-0.15 + s * 0.55, 1.85, -0.2], 0x2f5a4a, [0, 0, -s * 0.75], { spots: 0x274038 }),
-          box([0.7, 0.13, 2.18], [-0.15 + s * 0.28, 2.18, -0.2], 0x3a6b52, [0, 0, -s * 0.8], { spots: 0x274038 }),
-        ]),
-        box([1.05, 0.7, 1.6], [-0.15, 1.65, -0.2], 0x59636f),
-        box([0.62, 1.1, 0.12], [-0.4, 0.58, 0.68], DARK_WOOD, [0, 0, -0.03]),
-        limb([-0.75, 1.7, -0.6], [-0.8, 2.8, -0.6], 0.13, IRON),
-        // Turm
-        ...[-0.38, 0.38].flatMap((x) => [-0.6, 0.16].map((z) => limb([1.6 + x * 1.3, 0, z], [1.6 + x, height, z], 0.075, WOOD))),
-        ...[0.7, 1.5].map((y) => limb([1.15, y, 0.2], [2.05, y + 0.6, 0.2], 0.045, DARK_WOOD)),
-        box([1.2, 0.12, 1.15], [1.6, height, -0.22], WOOD),
-        ...[-0.52, 0.52].map((x) => box([0.1, 0.45, 1.15], [1.6 + x, height + 0.26, -0.22], DARK_WOOD)),
-        box([1.2, 0.4, 0.1], [1.6, height + 0.25, 0.33], DARK_WOOD, [0, 0, 0.03]),
-        ...[-0.5, 0.5].map((x) => limb([1.6 + x, height, -0.6], [1.6 + x, height + 1.05, -0.6], 0.045, WOOD)),
-        cone(1, 0.65, [1.6, height + 1.25, -0.25], ROOF, [0, Math.PI / 4, -0.06], 4),
-        // Zielscheibe
-        ...[0.32, 0.21, 0.1].map((r, i) => tube(r, r, 0.07 + i * 0.03, [1.6, 1.15, 0.36], i % 2 ? 0xe9dfc4 : 0xa8262f, [Math.PI / 2, 0, 0], 16)),
-        ...(stage === 3 ? skull([1.6, height + 1.75, -0.2], 0.27) : []),
-      ],
-      bright: [box([0.4, 0.4, 0.05], [0.35, 0.95, 0.67], 0x9dff57)],
-      glows: [{ color: 0x9dff57, at: [0.35, 0.95, 0.85], size: 1.1, opacity: 0.6 }],
-    },
-    vat(-1.65, 0.35, 1.4, 0.45),
-    ...(stage >= 2 ? [vat(-1.75, -0.8, 1.9, 0.5)] : []),
-    ...(stage === 3 ? [vat(0.75, 1.15, 0.9, 0.34)] : []),
-  );
-};
-
-/** Bombe mit brennender Lunte. */
-const bomb = ([x, y, z]: Vec, r: number): Thing => ({
-  solid: [
-    ball(r, [x, y + r, z], [1, 1, 1], 0x23232e),
-    tube(r * 0.3, r * 0.35, r * 0.35, [x, y + r * 2.02, z], IRON, [0, 0, -0.2], 8),
-    limb([x, y + r * 2.1, z], [x + r * 0.5, y + r * 2.7, z], r * 0.07, 0xb8a678),
-  ],
-  bright: [ball(r * 0.14, [x + r * 0.52, y + r * 2.74, z], [1, 1, 1], 0xffe08a)],
-  glows: [{ color: 0xffa03a, at: [x + r * 0.52, y + r * 2.74, z + 0.05], size: r * 2.2, opacity: 0.8 }],
-});
-
-/** Ein dickes Rohr, das nach vorne offen ist. */
-const pipe = (x: number, y: number, r: number, length: number): Thing => ({
-  solid: [
-    tube(r, r, length, [x, y, 0.9 - length / 2], 0x4b5a68, [Math.PI / 2, 0, 0], 16),
-    ring(r, r * 0.16, [x, y, 0.9], RUST),
-    ring(r, r * 0.13, [x, y, 0.35], RUST),
-    tube(r * 0.86, r * 0.86, 0.05, [x, y, 0.9], DARK, [Math.PI / 2, 0, 0], 16),
-  ],
-  bright: [-1, 1].map((s) => ball(r * 0.13, [x + s * r * 0.3, y + r * 0.05, 0.95], [1, 1.2, 0.5], 0x8ff2ff)),
-});
-
-/** Ziegelbunker über der Kanalisation, voller Rohre und Bomben. */
-const specialists = (stage: Stage): Thing =>
-  join(
-    {
-      solid: [
-        ball(1.5, [0, 0.45, -0.45], [1.05, 1, 0.8], 0x6a4a5e, { spots: 0x4a3650, bumps: 0.03 }),
-        box([3.1, 0.7, 1.9], [0, 0.35, -0.35], 0x5b4356, [0, 0, 0], { spots: 0x40384f }),
-        ...Array.from({ length: 9 }, (_, i) => box([0.36, 0.2, 0.1], [-1.35 + (i % 5) * 0.62 + (i > 4 ? 0.3 : 0), 0.2 + Math.floor(i / 5) * 0.3, 0.62], i % 2 ? 0x7a5a6c : 0x4a3650)),
-        tube(0.3, 0.34, 1, [-0.75, 1.95, -0.7], 0x5b4356, [0, 0, 0.1], 10),
-        tube(0.4, 0.36, 0.16, [-0.8, 2.48, -0.7], IRON, [0, 0, 0.1], 10),
-        // Gullydeckel, halb aufgeschoben
-        tube(0.52, 0.55, 0.06, [-1.1, 0.04, 1.5], IRON, [0, 0, 0], 18),
-        tube(0.45, 0.45, 0.07, [-0.75, 0.14, 1.62], 0x5a6270, [0.12, 0, -0.2], 18),
-      ],
-      bright: [tube(0.4, 0.4, 0.02, [-1.1, 0.08, 1.5], 0xb06aff, [0, 0, 0], 18)],
-      glows: [
-        { color: 0xb06aff, at: [-1.1, 0.3, 1.6], size: 1.9, opacity: 0.6 },
-        { color: 0xb06aff, at: [-0.8, 2.75, -0.6], size: 1.5, opacity: 0.45 },
-      ],
-    },
-    pipe(0.05, 0.95, 0.62, 1.3),
-    bomb([1.25, 0, 1.25], 0.33),
-    ...(stage >= 2 ? [pipe(1.15, 1.05, 0.36, 1.4), pipe(-1.1, 1.15, 0.32, 1.4), bomb([1.8, 0, 0.8], 0.42)] : []),
-    ...(stage === 3 ? [bomb([0.45, 1.75, -0.45], 0.7), bomb([0.72, 0, 1.6], 0.24)] : []),
-  );
-
-const HOUSES: Record<BarracksId, (stage: Stage) => Thing> = {
-  krieger: warriors,
-  tank: tanks,
-  gift: poisoners,
-  spezial: specialists,
-};
-
-/** Fertige Kaserne, oder nur verschüttete Mauern, solange der passende Zombie fehlt. */
-export function barracks(id: BarracksId, stage: Stage | 0): Group {
-  const decor = new Decor();
-  if (!stage) return decor.add(rubble(id.length), [0, 0, 0]).add(warning(), [0.9, 0, 1.1], -0.2).build();
-  decor.add(HOUSES[id](stage), [0, 0, 0], 0, 1 + (stage - 1) * 0.06);
-  if (stage >= 2) decor.add(streetLamp(), [-2.4, 0, 1.1]);
-  if (stage === 3) decor.add(pumpkin(), [2.3, 0, 1.5], -0.3).add(candles(), [-2, 0, 1.75]);
+/** Labor mit Glaskesseln. Mit der Kaserne wächst auch die Zahl der Kessel. */
+export function laboratory(stage: Stage): Group {
+  const house: Thing = {
+    solid: [
+      box([1.9, 1.5, 1.7], [-0.15, 0.75, -0.2], 0x59636f, [0, 0, -0.03], { spots: 0x3f4d3a }),
+      ...[-1, 1].flatMap((s) => [
+        box([1.35, 0.13, 2.1], [-0.15 + s * 0.55, 1.85, -0.2], 0x2f5a4a, [0, 0, -s * 0.75], { spots: 0x274038 }),
+        box([0.7, 0.13, 2.18], [-0.15 + s * 0.28, 2.18, -0.2], 0x3a6b52, [0, 0, -s * 0.8], { spots: 0x274038 }),
+      ]),
+      box([1.05, 0.7, 1.6], [-0.15, 1.65, -0.2], 0x59636f),
+      box([0.62, 1.1, 0.12], [-0.4, 0.58, 0.68], DARK_WOOD, [0, 0, -0.03]),
+      limb([-0.75, 1.7, -0.6], [-0.8, 2.8, -0.6], 0.13, IRON),
+      // Rohr vom Dach in den großen Kessel
+      limb([0.5, 2, -0.3], [1.35, 2.5, -0.3], 0.09, RUST),
+      limb([1.35, 2.5, -0.3], [1.55, 1.9, -0.3], 0.09, RUST),
+    ],
+    bright: [box([0.4, 0.4, 0.05], [0.35, 0.95, 0.67], 0x9dff57)],
+    glows: [{ color: 0x9dff57, at: [0.35, 0.95, 0.85], size: 1.1, opacity: 0.6 }],
+  };
+  const vats = [vat(1.6, -0.3, 1.6, 0.6), vat(-1.65, 0.35, 1.4, 0.45), ...(stage >= 2 ? [vat(-1.75, -0.8, 1.9, 0.5)] : []), ...(stage === 3 ? [vat(0.95, 1.15, 0.9, 0.34)] : [])];
+  const decor = new Decor().add(join(house, ...vats), [0, 0, 0], 0, 1.25);
+  if (stage >= 2) decor.add(streetLamp(), [-3, 0, 1.3]);
   return decor.build();
 }
 
-function rubble(seed: number): BufferGeometry[] {
-  const random = seeded(seed);
-  return [
-    ...Array.from({ length: 16 }, (_, i) => {
-      const a = (i / 16) * Math.PI * 2;
-      return box([0.6, 0.3 + random() * 0.6, 0.42], [Math.cos(a) * 1.5, 0.2, Math.sin(a) * 1], i % 3 ? STONE : 0x55606a, [random() * 0.3, -a + Math.PI / 2, random() * 0.3], MOSS);
-    }),
-    ball(1.1, [0, 0, 0], [1.1, 0.4, 0.75], 0x4a3b30, { spots: 0x34402c }),
-    limb([-1, 0.2, 0.3], [0.7, 0.95, -0.1], 0.09, DARK_WOOD),
-    limb([0.9, 0.2, 0.4], [-0.4, 0.85, -0.4], 0.08, WOOD),
-  ];
-}
-
-/** Anbauten der Hauptgruft je Stufe. Der Grundbau steht in base.ts. */
-export function cryptExtras(stage: Stage): Group {
+/** Anbauten der Kaserne je Stufe. Der Grundbau steht in base.ts. */
+export function barracksExtras(stage: Stage): Group {
   const decor = new Decor();
   if (stage >= 2) {
     decor.add(gargoyle(), [-2.35, 0, 1.5], 0.2).add(gargoyle(), [2.35, 0, 1.5], -0.2);
@@ -322,11 +169,3 @@ export function demolish(group: Group): void {
     if (part instanceof Mesh) part.geometry.dispose();
   });
 }
-
-/** Plätze der Kasernen und Drehung zur Mitte. */
-export const PLOTS: Record<BarracksId, { at: Vector3; turn: number }> = {
-  krieger: { at: new Vector3(-5.9, 0, -3.7), turn: 0.3 },
-  tank: { at: new Vector3(5.9, 0, -3.7), turn: -0.3 },
-  gift: { at: new Vector3(-6, 0, 4.5), turn: 0.32 },
-  spezial: { at: new Vector3(6, 0, 4.5), turn: -0.32 },
-};

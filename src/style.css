@@ -262,10 +262,6 @@ h1 span:last-child {
   opacity: 1;
 }
 
-.place.closed + .tag b {
-  color: #cbbfae;
-}
-
 .tag small {
   position: absolute;
   bottom: 32%;
@@ -312,27 +308,6 @@ h1 span:last-child {
 
 .icon-button:hover {
   background: #4a3a5c;
-}
-
-.deck-button {
-  position: absolute;
-  bottom: max(0.75rem, env(safe-area-inset-bottom));
-  left: max(0.75rem, env(safe-area-inset-left));
-  width: 4.5rem;
-  height: 4.5rem;
-  background: none;
-  transition: transform 0.12s;
-}
-
-.deck-button svg {
-  width: 4.25rem;
-  height: 4.25rem;
-  filter: drop-shadow(0 4px 6px #000a);
-}
-
-.deck-button:hover {
-  background: none;
-  transform: translateY(-4px) rotate(-3deg);
 }
 
 .stat {
@@ -870,22 +845,6 @@ dialog::backdrop {
 }
 
 /* --- Decks und Upgrades --- */
-
-.tabs {
-  display: flex;
-  gap: 0.5rem;
-  margin-right: auto;
-}
-
-.badge {
-  display: inline-block;
-  min-width: 1.4rem;
-  border-radius: 1rem;
-  background: var(--slime);
-  color: #14200a;
-  text-shadow: none;
-  line-height: 1.4rem;
-}
 
 .slots {
   display: grid;
@@ -1721,12 +1680,6 @@ summary {
   .place.offer + .tag::after {
     width: 1.2rem;
     height: 1.2rem;
-  }
-
-  .deck-button,
-  .deck-button svg {
-    width: 3.25rem;
-    height: 3.25rem;
   }
 
   .harvest {

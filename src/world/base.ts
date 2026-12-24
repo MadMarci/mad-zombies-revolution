@@ -1,8 +1,8 @@
 import { Group, Mesh, PointLight, Vector3 } from 'three';
-import { BARRACKS_IDS, type BarracksId, type BuildingId } from '../game/buildings';
+import type { BuildingId } from '../game/buildings';
 import type { UnitId } from '../game/units';
 import type { Stage } from '../game/upgrades';
-import { barracks, Brood, cryptExtras, demolish, meatHeap, pitExtras, PLOTS } from './buildings';
+import { barracksExtras, Brood, demolish, laboratory, meatHeap, pitExtras } from './buildings';
 import { createFigure, sizeOf, type Figure } from './figure';
 import { bonePile, crate, deadTree, fence, fireBarrel, glowSprite, ground, groundGlow, mist, nightScene, prop, tombstone, turnTo } from './scenery';
 import { ball, box, cone, lightOutline, limb, seeded, tube, type Vec } from './shapes';
@@ -10,8 +10,8 @@ import type { Place } from './stage';
 
 const windowGlow = 0x9dff57;
 
-/** Die Gruft: schiefe Kapelle mit leuchtenden Fenstern, hier wohnt die Sammlung. */
-function crypt(): Group {
+/** Die Kaserne: schiefe Kapelle mit leuchtenden Fenstern, hier wohnen alle Truppen. */
+function barracks(): Group {
   const stone = 0x6b7276;
   const roof = 0x4d3f6b;
   const wood = 0x55381f;
@@ -76,8 +76,8 @@ const gate = () =>
       box([0.07, 0.07, 0.82], [-0.82, 1.7, 0.42], 0x33373c),
       ball(0.17, [0, 2.55, 0.1], [1, 1, 1], 0xcfc29c),
     ],
-    [9.5, 0, 0],
-    -0.5,
+    [7, 0, -1.6],
+    -0.4,
   );
 
 /** Das Massengrab, aus dem du geklettert bist. */
@@ -113,27 +113,26 @@ interface Walker {
 }
 
 /** So sieht die Basis gerade aus. */
-export interface BaseLook {
-  /** 0 = Kaserne ist noch verschüttet. */
-  stages: Record<BuildingId, Stage | 0>;
+export interface BaseLook extends Record<BuildingId, Stage> {
   /** Wie voll die Fleischgrube ist, 0 bis 1. */
   meat: number;
-  /** Kasernen, in denen gerade jemand nachwächst. */
-  busy: Record<BarracksId, boolean>;
+  /** Wächst gerade jemand nach? */
+  busy: boolean;
 }
 
 /** Anklickbare Orte der Basis. */
-export type PlaceId = BuildingId | 'gate';
+export type PlaceId = BuildingId | 'labor' | 'gate';
 
 const HOME = new Vector3(0, 0, -3.3);
-const PIT = new Vector3(-9.6, 0, 0);
+const LAB = new Vector3(-7, 0, -3.4);
+const PIT = new Vector3(-6.4, 0, 4.2);
 
 export class Base implements Place {
   readonly scene = nightScene(15);
   readonly target = new Vector3(0, 1, 0.5);
   readonly direction = new Vector3(0, 0.95, 1);
-  readonly width = 24;
-  readonly height = 13.8;
+  readonly width = 20;
+  readonly height = 12;
   /** Teile, die immer stehen. Was von der Stufe abhängt, liegt in `built`. */
   private readonly fixed: Partial<Record<PlaceId, Group>>;
   /** Punkte auf der Oberfläche jedes Ortes, für seine Klickfläche. */
@@ -144,28 +143,22 @@ export class Base implements Place {
   private readonly hero = createFigure('held');
   private readonly herd = new Group();
   private readonly heap = meatHeap();
-  private readonly broods = Object.fromEntries(BARRACKS_IDS.map((id) => [id, new Brood()])) as Record<BarracksId, Brood>;
+  private readonly brood = new Brood();
   /** Was von der Stufe abhängt, samt der gezeigten Stufe. */
-  private readonly built = new Map<BuildingId, { stage: Stage | 0; group: Group }>();
+  private readonly built = new Map<PlaceId, { stage: Stage; group: Group }>();
   private walkers: Walker[] = [];
 
   constructor() {
     const { scene } = this;
-    const home = crypt();
+    const home = barracks();
     home.position.copy(HOME);
     home.scale.setScalar(1.12);
     const hole = pit();
     hole.position.copy(PIT);
     hole.add(this.heap.object);
     const entrance = gate();
-    this.fixed = { gruft: home, grube: hole, gate: entrance };
-    for (const id of BARRACKS_IDS) {
-      const { at, turn } = PLOTS[id];
-      const side = Math.sign(at.x);
-      this.broods[id].object.position.set(at.x - side * 2.5, 0, at.z + 1.4);
-      this.broods[id].object.rotation.y = turn;
-      scene.add(this.broods[id].object);
-    }
+    this.fixed = { kaserne: home, grube: hole, gate: entrance };
+    this.brood.object.position.set(-3.1, 0, -0.6);
     this.hero.root.position.set(1.9, 0, 1);
     this.hero.root.rotation.y = 0.25;
     scene.add(
@@ -186,6 +179,7 @@ export class Base implements Place {
       hole,
       this.hero.root,
       this.herd,
+      this.brood.object,
       this.fire.object,
       this.fog.object,
       deadTree([-10.4, 0, -4.6], 3, 1.6),
@@ -211,26 +205,30 @@ export class Base implements Place {
   }
 
   /** Baut nur um, was sich seit dem letzten Mal geändert hat. */
-  setLook({ stages, meat, busy }: BaseLook): void {
-    for (const [id, stage] of Object.entries(stages) as [BuildingId, Stage | 0][]) {
-      const old = this.built.get(id);
-      if (old?.stage === stage) continue;
-      if (old) demolish(old.group);
-      const group = id === 'gruft' ? cryptExtras((stage || 1) as Stage) : id === 'grube' ? pitExtras((stage || 1) as Stage) : barracks(id, stage);
-      group.position.copy(id === 'gruft' ? HOME : id === 'grube' ? PIT : PLOTS[id].at);
-      if (id === 'gruft') group.scale.setScalar(1.12);
-      else if (id !== 'grube') group.rotation.y = PLOTS[id].turn;
-      this.scene.add(group);
-      this.built.set(id, { stage, group });
-      this.measure(id);
-      if (this.lit === id) lightOutline(group, true);
-    }
+  setLook({ kaserne, grube, meat, busy }: BaseLook): void {
+    this.rebuild('kaserne', kaserne, barracksExtras, HOME, 1.12);
+    this.rebuild('labor', kaserne, laboratory, LAB, 1, 0.3);
+    this.rebuild('grube', grube, pitExtras, PIT);
     this.heap.show(meat);
-    for (const id of BARRACKS_IDS) this.broods[id].object.visible = busy[id];
+    this.brood.object.visible = busy;
+  }
+
+  private rebuild(id: PlaceId, stage: Stage, make: (stage: Stage) => Group, at: Vector3, scale = 1, turn = 0): void {
+    const old = this.built.get(id);
+    if (old?.stage === stage) return;
+    if (old) demolish(old.group);
+    const group = make(stage);
+    group.position.copy(at);
+    group.scale.setScalar(scale);
+    group.rotation.y = turn;
+    this.scene.add(group);
+    this.built.set(id, { stage, group });
+    this.measure(id);
+    if (this.lit === id) lightOutline(group, true);
   }
 
   private partsOf(id: PlaceId): Group[] {
-    return [this.fixed[id], id === 'gate' ? undefined : this.built.get(id)?.group].filter((part) => part !== undefined);
+    return [this.fixed[id], this.built.get(id)?.group].filter((part) => part !== undefined);
   }
 
   private measure(id: PlaceId): void {
@@ -278,7 +276,7 @@ export class Base implements Place {
     this.fire.update(time);
     this.fog.update(dt);
     this.hero.update(dt, time);
-    for (const id of BARRACKS_IDS) this.broods[id].update(time);
+    this.brood.update(time);
     for (const walker of this.walkers) {
       const { root } = walker.figure;
       const way = walker.goal.clone().sub(root.position);

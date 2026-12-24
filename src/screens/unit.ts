@@ -1,6 +1,5 @@
 import {
-  BUILDINGS,
-  barracksOf,
+  allGrowing,
   clockOf,
   growing,
   readyCount,
@@ -10,7 +9,6 @@ import {
   trainObstacle,
   unitStage,
   untrain,
-  type BarracksId,
 } from '../game/buildings';
 import { maxCopies } from '../game/deck';
 import { LEVELS } from '../game/levels';
@@ -38,8 +36,8 @@ interface LiveBody {
   changed(): void;
 }
 
-/** Hält ein Fenster mit `trainee`-Karten aktuell: Klicks, Speichern und ablaufende Restzeiten. */
-export function liveBody(game: Game, dialog: HTMLDialogElement, { view, act, stale, changed }: LiveBody): void {
+/** Hält ein Fenster aktuell: Klicks, Speichern und ablaufende Restzeiten. Gibt zurück, was es neu baut. */
+export function liveBody(game: Game, dialog: HTMLDialogElement, { view, act, stale, changed }: LiveBody): () => void {
   const { save } = game;
   const body = dialog.querySelector('.panel-body')!;
   let sure: string | null = null;
@@ -59,16 +57,21 @@ export function liveBody(game: Game, dialog: HTMLDialogElement, { view, act, sta
       const [unit, path] = data.train.split(':') as [UnitId, PathId];
       train(save, unit, path);
     } else if (data.reset) untrain(save, data.reset as UnitId);
-    else if (data.hurry) hurry(game, data.hurry as BarracksId);
+    else if (data.hurry !== undefined) skipTime(save, Math.max(0, ...allGrowing(save, clockOf(save)).map((time) => time - clockOf(save))));
     else if (!act?.(data, clockOf(save))) return;
     sure = null;
     storeSave(game.storage, save);
     changed();
     render();
+    // Der geklickte Knopf wurde neu gebaut, die Tastatur soll trotzdem dort weitermachen.
+    const [name, value] = Object.entries(data)[0];
+    [...body.querySelectorAll<HTMLElement>('button')].find((other) => other.dataset[name] === value)?.focus();
   });
 
   // Restzeiten laufen mit. Neu gebaut wird nur, wenn jemand fertig ist, sonst ginge der Klick verloren.
   const timer = setInterval(() => {
+    // Beim Tippen nicht stören.
+    if (body.contains(document.activeElement) && document.activeElement instanceof HTMLInputElement) return;
     const now = clockOf(save);
     for (const time of body.querySelectorAll<HTMLElement>('[data-until]')) {
       const until = Number(time.dataset.until);
@@ -82,6 +85,7 @@ export function liveBody(game: Game, dialog: HTMLDialogElement, { view, act, sta
   }, 500);
   dialog.addEventListener('close', () => clearInterval(timer));
   render();
+  return render;
 }
 
 /** Alles über einen Zombie, samt Aufwerten. */
@@ -92,7 +96,7 @@ export function openUnit(game: Game, id: UnitId, changed: () => void): void {
     view: (now, sure) => `
       <p><b>${role}.</b> ${text}</p>
       ${special ? `<p><b>${special.name}:</b> ${special.text}</p>` : ''}
-      ${isTrainable(id) ? trainees(game, [id], now, sure) : `<p class="stats">${statIcons.hp}${hp} ${statIcons.damage}${damage.toLocaleString('de')}</p>`}`,
+      ${isTrainable(id) ? `<ul class="trainees">${trainee(game, id, now, sure === id)}</ul>` : `<p class="stats">${statIcons.hp}${hp} ${statIcons.damage}${damage.toLocaleString('de')}</p>`}`,
     changed,
   });
 }
@@ -105,13 +109,6 @@ export const missingFaces = (game: Game, units: UnitId[]): string => {
   if (!missing.length) return '';
   return `<ul class="missing" aria-label="Noch nicht gefunden">${missing.map((unit) => `<li title="Fundort: ${placeOf(unit)}">${face(game, unit, false)}</li>`).join('')}</ul>`;
 };
-
-/** Alle Zombies einer Kaserne: erst die Karten der gefundenen, darunter die Umrisse der fehlenden. */
-export const trainees = (game: Game, units: UnitId[], now: number, sure: string | null): string =>
-  `<ul class="trainees">${units
-    .filter((unit) => game.save.collection.includes(unit))
-    .map((unit) => trainee(game, unit, now, sure === unit))
-    .join('')}</ul>${missingFaces(game, units)}`;
 
 /** Karte eines Zombies mit Nachzucht, Exemplaren und Wegen. Die Klicks darauf versteht `liveBody`. */
 function trainee(game: Game, unit: UnitId, now: number, sure: boolean): string {
@@ -130,15 +127,15 @@ function trainee(game: Game, unit: UnitId, now: number, sure: boolean): string {
       <div><h3>${UNITS[unit].name} ${pips(stage)}</h3>
         <p class="stats">${statIcons.hp}${data.hp} ${statIcons.damage}${data.damage.toLocaleString('de')}</p>
         <p class="crew">${Array.from({ length: maxCopies(unit) }, (_, i) => `<i class="${i < readyCount(save, unit, now) ? 'ready' : ''}"></i>`).join('')}
-          ${times.length ? `<span>${statIcons.time}<b data-until="${times[0]}">${countdown(times[0], now)}</b></span> <button class="link" type="button" data-hurry="${barracksOf(unit)}">Sofort (Test)</button>` : ''}</p>
+          ${times.length ? `<span>${statIcons.time}<b data-until="${times[0]}">${countdown(times[0], now)}</b></span>` : ''}</p>
       </div>
     </div>
     ${
       next
         ? `<div class="cost">${meter(own, copiesFor(unit, next), `${own} / ${copiesFor(unit, next)}`)}
             <small>${
-              obstacle?.need === 'barracks'
-                ? `Erst ${BUILDINGS[barracksOf(unit)!].name} auf Stufe ${next}`
+              obstacle?.need === 'kaserne'
+                ? `Erst Kaserne auf Stufe ${next}`
                 : obstacle?.need === 'copies'
                   ? `Noch ${obstacle.missing} aus ${UNITS[unit].sidequest ? `der Nebenquest „${UNITS[unit].sidequest}“` : 'Särgen'}`
                   : chosen
@@ -159,11 +156,4 @@ function trainee(game: Game, unit: UnitId, now: number, sure: boolean): string {
       .join('')}</div>
     ${stage > 1 ? `<button class="link" type="button" data-reset="${unit}">${sure ? `Zurück auf Stufe 1, nur ${refundOf(save, unit)} Exemplare zurück. Sicher?` : 'Weg zurücksetzen'}</button>` : ''}
   </li>`;
-}
-
-/** Spult so weit vor, bis in dieser Kaserne alle fertig sind. */
-function hurry({ save }: Game, id: BarracksId): void {
-  const now = clockOf(save);
-  const last = Math.max(now, ...BUILDINGS[id].units!.flatMap((unit) => growing(save, unit, now)));
-  skipTime(save, last - now);
 }
