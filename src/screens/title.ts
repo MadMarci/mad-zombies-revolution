@@ -35,6 +35,6 @@ export const titleScreen: Screen<ScreenName> = (go) => {
     void zombieButton.offsetWidth; // startet die Animation bei jedem Tippen neu
     zombieButton.classList.add('hit');
   });
-  screen.querySelector('.play')!.addEventListener('click', () => go('comingSoon'));
+  screen.querySelector('.play')!.addEventListener('click', () => go('teamSelect'));
   return screen;
 };
