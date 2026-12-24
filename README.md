@@ -1,1 +1,1 @@
-# zombie-game
+# Mad Zombies Revolution
