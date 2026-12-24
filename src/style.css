@@ -991,6 +991,7 @@ dialog::backdrop {
 .loot-list small,
 .loot-list em {
   display: block;
+  white-space: nowrap;
   font-size: 0.875rem;
 }
 
@@ -1083,7 +1084,7 @@ dialog::backdrop {
   }
 
   .result h2 {
-    font-size: 1.75rem;
+    font-size: 1.5rem;
   }
 
   .result .panel {
@@ -1144,6 +1145,21 @@ dialog::backdrop {
 
   .source {
     display: none;
+  }
+
+  .spoils,
+  .loot-list {
+    gap: 0.3rem;
+  }
+
+  .loot-list .find {
+    line-height: 1.2;
+  }
+
+  /* Bleibt auch bei viel Beute immer erreichbar. */
+  .choices {
+    position: sticky;
+    bottom: 0;
   }
 
   dialog.panel {
