@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { buildArmy, setCopies } from '../deck';
-import type { UnitId } from '../units';
+import { UNITS, type UnitId } from '../units';
 import { Opponent, suggestCell } from './opponent';
 import { Battle, HAND_SIZE, RULES, STEP, type Fighter } from './sim';
 
@@ -70,24 +70,32 @@ test('nach der Aufstellzeit beginnt der Kampf von selbst', () => {
   expect(sim.phase).toBe('fight');
 });
 
-test('wer 3 Sekunden niemanden auf dem Feld hat, verliert, Nachsetzen rettet', () => {
+test('wer niemanden mehr auf dem Feld hat, verliert sofort, auch mit Karten auf der Hand', () => {
   const sim = battle();
+  sim.place('a', 0, { col: 4, row: 3 });
   sim.place('b', 0, { col: 0, row: 3 });
   sim.start();
-  run(sim, 2.5);
-  sim.place('a', 0, { col: 4, row: 3 });
   run(sim, 1);
-  expect([sim.phase, sim.sides.a.empty]).toEqual(['fight', 0]);
-  sim.fighters = sim.fighters.filter((f) => f.side === 'b');
-  run(sim, 3.1);
+  expect(sim.phase).toBe('fight');
+  of(sim, 'a', 'schlurfer').hp = 0;
+  sim.step();
+  expect(sim.sides.a.hand.length).toBeGreaterThan(0);
   expect([sim.phase, sim.winner]).toEqual(['over', 'b']);
+});
+
+test('wer beim Aufstellen niemanden setzt, schickt seine erste Karte', () => {
+  const sim = battle();
+  run(sim, RULES.setupSeconds + 1);
+  expect(sim.phase).toBe('fight');
+  expect([sim.standing('a'), sim.standing('b')]).toEqual([1, 1]);
 });
 
 test('sind beide Felder leer, gewinnt, wer mehr Zombies übrig hat', () => {
   const winner = (a: number, b: number) => {
     const sim = battle(Array(a).fill('schlurfer'), Array(b).fill('schlurfer'));
-    sim.start();
-    run(sim, 3.1);
+    sim.start(); // schickt auf beiden Seiten je einen los
+    for (const fighter of sim.fighters) fighter.hp = 0;
+    sim.step();
     return sim.winner;
   };
   expect([winner(7, 6), winner(2, 9), winner(4, 4)]).toEqual(['a', 'b', 'draw']);
@@ -169,17 +177,17 @@ test('Vorschlag stellt Schützen hinter den Tank', () => {
   expect(suggestCell(sim, 'a', 'siffer')).toEqual({ col: 1, row: 1 });
 });
 
-test('auf leerem Feld kommt kein Nachschub, der das Ende immer wieder verschiebt', () => {
+test('der Computer beeilt sich, wenn nur noch einer steht', () => {
   const sim = battle();
-  sim.place('a', 0, { col: 2, row: 3 });
-  // b setzt alle fünf und verliert sie auf einen Schlag, 15 warten noch.
-  for (let col = 0; col < 5; col++) sim.place('b', 0, { col, row: 3 });
+  const slow = new Opponent(sim, 'b', 60);
+  sim.place('a', 0, { col: 0, row: 3 });
+  sim.place('b', 0, { col: 4, row: 3 });
   sim.start();
-  run(sim, 2.5); // der nächste Nachschub wäre in 0,5 Sekunden da
-  for (const fighter of sim.fighters) if (fighter.side === 'b') fighter.hp = 0;
-  run(sim, RULES.emptySeconds + 0.2);
-  expect(sim.sides.b.hand).toHaveLength(0);
-  expect([sim.phase, sim.winner]).toEqual(['over', 'a']);
+  for (let t = 0; t < 1.5; t += STEP) {
+    slow.step();
+    sim.step();
+  }
+  expect(sim.standing('b')).toBeGreaterThan(1);
 });
 
 test('Schlot: Nahkämpfer verbrennen sich, Schützen nicht', () => {
@@ -213,4 +221,124 @@ test('Special-Zombie: einmal im Deck und immer auf der Starthand', () => {
   for (let seed = 1; seed < 20; seed++) {
     expect(new Battle({ units: buildArmy(deck) }, { units: [] }, seed).sides.a.hand).toContain('schlot');
   }
+});
+
+test('Eisenkarl wirft einen Kleinen hinter die Front, ein Blindgänger zündet dort sofort', () => {
+  const sim = duel([['eisenkarl', 2, 3], ['blindgaenger', 1, 3]], [['schlammwanst', 2, 0], ['knochenschuetze', 2, 3]]);
+  const bomb = of(sim, 'a', 'blindgaenger');
+  of(sim, 'a', 'eisenkarl').charge = 3;
+  const shooter = of(sim, 'b', 'knochenschuetze');
+  sim.takeEvents();
+  run(sim, 0.7);
+  expect(sim.takeEvents()).toContainEqual(expect.objectContaining({ type: 'throw', fighter: bomb.id }));
+  expect(Math.hypot(bomb.x - shooter.x, bomb.y - shooter.y)).toBeLessThan(1.2);
+  run(sim, 1);
+  expect(bomb.hp).toBe(0);
+  expect(shooter.hp).toBeLessThanOrEqual(shooter.maxHp - RULES.blastDamage);
+});
+
+test('ohne kleine Kameraden wirft Eisenkarl niemanden, mit Kraftakt den Gegner', () => {
+  const setup = (path?: 'b') => {
+    const sim = new Battle({ units: ['eisenkarl'], ...(path && { upgrades: { eisenkarl: { stage: 2, path } } }) }, { units: ['schlammwanst'] });
+    sim.place('a', 0, { col: 2, row: 0 });
+    sim.place('b', 0, { col: 2, row: 0 });
+    sim.start();
+    of(sim, 'a', 'eisenkarl').charge = 3;
+    run(sim, 0.7);
+    return sim;
+  };
+  expect(setup().takeEvents().some((e) => e.type === 'throw')).toBe(false);
+  const sim = setup('b');
+  expect(sim.takeEvents()).toContainEqual(expect.objectContaining({ type: 'throw', fighter: of(sim, 'b', 'schlammwanst').id }));
+  expect(of(sim, 'b', 'schlammwanst').y).toBeLessThan(-3);
+});
+
+test('Klingenfächer trifft drei Gegner, und jeder eigene Angriff kostet sie Blut', () => {
+  const sim = duel([['messerjule', 2, 0]], [['schlurfer', 1, 0], ['schlurfer', 2, 0], ['schlurfer', 3, 0], ['schlurfer', 2, 3]]);
+  of(sim, 'a', 'messerjule').charge = 3;
+  run(sim, 0.7);
+  const hurt = sim.fighters.filter((f) => f.side === 'b' && f.bleeding);
+  expect(hurt).toHaveLength(3);
+  sim.takeEvents();
+  run(sim, 4);
+  const bled = sim.takeEvents().filter((e) => e.type === 'hurt' && e.cause === 'bleed');
+  expect(bled.length).toBeGreaterThan(0);
+  expect(bled.length).toBeLessThanOrEqual(3 * RULES.bleedStrikes);
+});
+
+test('beim Letzten Lacher steht ein Gefallener als Schlurfer auf, aber nur einmal', () => {
+  const sim = duel([['traenenclown', 2, 1], ['grabenbrecher', 2, 0]], [['schlammwanst', 2, 0]]);
+  const clown = of(sim, 'a', 'traenenclown');
+  clown.encore = 60;
+  of(sim, 'a', 'grabenbrecher').hp = 1;
+  run(sim, 3);
+  const raised = of(sim, 'a', 'schlurfer');
+  expect(raised.raised).toBe(true);
+  expect(raised.maxHp).toBe(Math.round(UNITS.schlurfer.hp * RULES.encoreHealth));
+  raised.hp = 1;
+  raised.poison = 1;
+  raised.poisonTime = 1;
+  run(sim, 1);
+  expect(sim.fighters.filter((f) => f.side === 'a').map((f) => f.type)).toEqual(['traenenclown']);
+});
+
+test('Flickenmann übersteht den ersten tödlichen Treffer und flickt sich aus Gefallenen', () => {
+  const sim = duel([['flickenmann', 2, 0], ['schlurfer', 1, 0]], [['schlammwanst', 2, 0]]);
+  const patchwork = of(sim, 'a', 'flickenmann');
+  patchwork.hp = 1;
+  of(sim, 'a', 'schlurfer').poison = 1;
+  of(sim, 'a', 'schlurfer').poisonTime = 3;
+  of(sim, 'a', 'schlurfer').hp = 0.5;
+  while (!patchwork.stitched) sim.step();
+  patchwork.hp = 50; // hält das Gift aus, das vom Schlurfer überspringt
+  expect(patchwork.hp).toBeGreaterThan(0);
+  of(sim, 'b', 'schlammwanst').stun = 9;
+  run(sim, 1);
+  expect(patchwork.scraps).toBe(1);
+  patchwork.charge = 3;
+  const before = patchwork.hp;
+  sim.takeEvents();
+  run(sim, 1.5);
+  expect(sim.takeEvents()).toContainEqual({ type: 'heal', fighter: patchwork.id, amount: RULES.scrapHeal });
+  expect(patchwork.hp).toBeGreaterThan(before);
+});
+
+test('Schocker lädt den stärksten Verbündeten auf, der dann sofort zuschlägt', () => {
+  const sim = duel([['schocker', 2, 1], ['saegeschwester', 2, 0], ['schlammwanst', 1, 0]], [['grufthueter', 2, 0]]);
+  of(sim, 'a', 'schocker').charge = 3;
+  const nurse = of(sim, 'a', 'saegeschwester');
+  run(sim, 1.6);
+  const specials = sim.takeEvents().filter((e) => e.type === 'special');
+  expect(specials[0]).toMatchObject({ fighter: of(sim, 'a', 'schocker').id, target: nurse.id });
+  expect(specials.some((e) => e.fighter === nurse.id)).toBe(true);
+  expect(of(sim, 'b', 'grufthueter').bleeding).toBeGreaterThan(0);
+});
+
+test('Sargdeckel fängt Schläge ab, Gift geht hindurch', () => {
+  const sim = duel([['grufthueter', 2, 0]], [['schlurfer', 2, 0]]);
+  const guard = of(sim, 'a', 'grufthueter');
+  guard.shield = RULES.ward;
+  run(sim, 2);
+  expect(guard.hp).toBe(guard.maxHp);
+  expect(guard.shield).toBeLessThan(RULES.ward);
+  guard.poison = 2;
+  guard.poisonTime = 2;
+  run(sim, 1);
+  expect(guard.hp).toBeLessThan(guard.maxHp);
+});
+
+test('Tiefer Biss heilt, Totenklage leert die Ladung der Gegner', () => {
+  const sim = duel([['aderlasser', 2, 0], ['klagefrau', 3, 1]], [['schlammwanst', 2, 0]]);
+  const drinker = of(sim, 'a', 'aderlasser');
+  drinker.charge = 3;
+  drinker.hp = 50;
+  run(sim, 0.8);
+  expect(sim.takeEvents()).toContainEqual({ type: 'heal', fighter: drinker.id, amount: UNITS.aderlasser.damage });
+  const big = of(sim, 'b', 'schlammwanst');
+  big.charge = 2;
+  big.wait = 5;
+  of(sim, 'a', 'klagefrau').charge = 3;
+  of(sim, 'a', 'klagefrau').wait = 0;
+  run(sim, 0.1);
+  expect(big.charge).toBe(0);
 });

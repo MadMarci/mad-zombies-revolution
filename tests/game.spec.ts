@@ -43,22 +43,19 @@ test('Karte: Level zeigt Zeiten und Särge, Gesperrtes bleibt zu, Ziehen verschi
     deck: { grabenbrecher: 4, schlammwanst: 4, siffer: 4 },
   });
   await page.getByRole('button', { name: 'Kämpfen' }).click();
-  // Nach dem Tutorial gehen fünf Wege ab, zwei Gebiete sind schon spielbar.
+  // Nach dem Tutorial gehen fünf Wege ab, und alle Gebiete sind spielbar.
   await expect(page.locator('.circle.gate')).toHaveCount(5);
-  await expect(page.locator('.circle.gate.ready')).toHaveCount(2);
+  await expect(page.locator('.circle.gate.ready')).toHaveCount(5);
   await expect(page.locator('[data-spot="massengrab"]')).toContainText('Bestzeit 0:33');
 
   const dialog = page.getByRole('dialog');
-  await page.locator('[data-spot="station"] .circle').click();
-  await expect(dialog).toContainText('Professor Naht');
-  await page.getByRole('button', { name: 'Schließen' }).click();
 
   await page.locator('[data-spot="kompanie"] .circle').click();
   await expect(page.getByRole('heading', { name: 'Das Sperrgebiet' })).toBeVisible();
   const spot = page.locator('[data-spot="glockenturm"] .circle');
   await spot.click();
   await expect(dialog.locator('.coffins li')).toHaveCount(3);
-  await expect(dialog.locator('.coffins .blood')).toContainText('unter 0:18');
+  await expect(dialog.locator('.coffins .blood')).toContainText('unter 0:15');
   await expect(dialog.locator('.coffins .wood')).toBeInViewport({ ratio: 0.95 });
   await expect(dialog.getByRole('button', { name: 'In den Kampf' })).toBeInViewport({ ratio: 0.95 });
   await page.getByRole('button', { name: 'Schließen' }).click();

@@ -16,13 +16,14 @@ export interface Zone {
   grass: string[];
 }
 
-export const ZONES: Record<'graves' | 'town' | 'army' | 'swamp' | 'fair' | 'castle', Zone> = {
+export const ZONES: Record<'graves' | 'town' | 'army' | 'swamp' | 'fair' | 'castle' | 'clinic', Zone> = {
   graves: { dirt: ['#4a4a5c', '#565466', '#3e4052'], grass: ['#2d4a4c', '#37595a', '#284048', '#43664f'] },
   town: { dirt: ['#565068', '#625a74', '#484259'], grass: ['#3b4058', '#464a62', '#343850'] },
   army: { dirt: ['#62524e', '#6e5b50', '#524547', '#75614f'], grass: ['#4d4a48', '#575146', '#443f45'] },
   swamp: { dirt: ['#3f4c4c', '#4a5a50', '#36424a'], grass: ['#28483f', '#335c46', '#223c3f', '#3f6e45'] },
   fair: { dirt: ['#5e4a52', '#6c5558', '#523f4c'], grass: ['#4a4152', '#574a55', '#3d374a'] },
   castle: { dirt: ['#5a4060', '#684669', '#4b3654'], grass: ['#43304f', '#4f3558', '#392a48'] },
+  clinic: { dirt: ['#46585e', '#526668', '#3d4e58'], grass: ['#2f4a50', '#3a5a58', '#2a4048'] },
 };
 
 export function zoneAt(x: number, z: number): Zone {

@@ -15,6 +15,15 @@ const REMAINS: Partial<Record<FigureId, Remains>> = {
   knochenschuetze: { color: 0xe8dcb0, rise: 0.6 }, // Knochenstaub
   grabenbrecher: { color: 0xff8a3a, rise: 1.1 }, // Glut
   schlot: { color: 0xff5a1a, rise: 1.2 }, // Glut
+  eisenkarl: { color: 0xff5a6a, rise: 0.7 }, // Rauch in Zirkusrot
+  messerjule: { color: 0xff4a7a, rise: 0.8 },
+  traenenclown: { color: 0x6ad0ff, rise: 0.9 }, // Tränendampf
+  saegeschwester: { color: 0xff5a6a, rise: 0.7 },
+  flickenmann: { color: 0x8aff7a, rise: 0.4 }, // Laborbrühe
+  schocker: { color: 0x7af0ff, rise: 1.2 }, // Funken
+  aderlasser: { color: 0xd01a34, rise: 0.9 }, // Blutnebel
+  grufthueter: { color: 0x7ab0a0, rise: 0.35 }, // Gruftstaub
+  klagefrau: { color: 0xc8d8ff, rise: 1.4 }, // Geisternebel
   blindgaenger: { color: 0xff6a2a, rise: 1.3 }, // Glut
 };
 export const remainsOf = (id: FigureId): Remains => REMAINS[id] ?? ASH;
