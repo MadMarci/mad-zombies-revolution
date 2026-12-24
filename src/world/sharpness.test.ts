@@ -53,3 +53,14 @@ test('beginnt mit der Schärfe des Bildschirms und wird feiner, wenn es flüssig
   play(sharpness, 10, () => 1 / 140);
   expect(sharpness.ratio).toBe(2);
 });
+
+test('feiner nur, wenn das Bild dabei flüssig bleibt', () => {
+  const sharpness = new Sharpness(STEPS, 1);
+  // 60 Bilder bei Schärfe 1, bei 1,25 schon deutlich weniger, aber noch keine 20 ms.
+  let sharp = 0;
+  for (let i = 0; i < 12000; i++) {
+    sharpness.frame(sharpness.ratio === 1 ? 0.008 : 0.012);
+    if (sharpness.ratio > 1) sharp++;
+  }
+  expect(sharp / 12000).toBeLessThan(0.05);
+});

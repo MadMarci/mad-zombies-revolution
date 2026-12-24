@@ -53,6 +53,8 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
   const views = new Map<number, View>();
   /** Gefallene, die noch umfallen und sich auflösen. */
   const corpses = new Set<Figure>();
+  /** Muster vom Vorbereiten. Sie bleiben bis zum Schluss, sonst räumt die Grafikkarte wieder auf. */
+  const prepared: { dispose: () => void }[] = [];
   /** Von einer Explosion getroffen: fällt erst, wenn es knallt. */
   const blasted = new Set<number>();
   /** Eigene Zombies auf dem Feld. Wer fällt, muss in der Basis nachwachsen. */
@@ -261,8 +263,30 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
       view.marks.dispose();
     }
     for (const figure of corpses) figure.dispose();
+    for (const { dispose } of prepared) dispose();
     ghost?.figure.dispose();
     go(to);
+  }
+
+  /** Lädt alles, was in diesem Kampf auftauchen kann, auf die Grafikkarte, bevor es losgeht. */
+  function prepare(): void {
+    const { a, b } = battle.sides;
+    const own = new Set([...a.hand, ...a.pile]);
+    const objects = [...fx.samples];
+    for (const unit of new Set([...own, ...b.hand, ...b.pile])) {
+      // Die Vorschau beim Setzen ist durchsichtig und braucht ein eigenes Programm.
+      for (const asGhost of own.has(unit) ? [false, true] : [false]) {
+        const figure = createFigure(unit);
+        if (asGhost) figure.makeGhost();
+        objects.push(figure.root);
+        prepared.push({ dispose: () => figure.dispose() });
+      }
+    }
+    const marks = new Marks(1);
+    marks.showAll();
+    objects.push(marks.object);
+    prepared.push({ dispose: () => marks.dispose() });
+    stage.prepare(objects);
   }
 
   // --- Bild für Bild ---
@@ -270,6 +294,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
   field.reset();
   stage.speed = fast ? 2 : 1;
   stage.show(field, frame);
+  prepare();
   // Felder nach der Kamerafahrt neu ausmessen.
   void stage.zoom(1.25, 1, 900).then(() => (boardSize = ''));
   say(`${level.name}: Zieh deine Zombies aufs Feld. Ein Klick nimmt sie zurück.`);

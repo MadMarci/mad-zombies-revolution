@@ -3,7 +3,9 @@
  * Bleibt es danach genauso langsam, lag es nicht an den Bildpunkten (Bildschirm mit 30 Bildern,
  * anderes Programm, Hintergrund), dann geht es zurück. Läuft es lange flüssig, wird es wieder schärfer.
  */
-const SLOW = 0.024;
+const SLOW = 0.02;
+/** Kostet die feinere Stufe mehr als so viel Bildzeit zusätzlich, lohnt sie sich nicht. */
+const WORTH = 1.35;
 /** Eine Messung hat 40 Bilder. Ganz langsame Geräte warten nicht so lange, da genügen 1,5 Sekunden. */
 const SAMPLE = 40;
 const SAMPLE_SECONDS = 1.5;
@@ -18,8 +20,8 @@ export class Sharpness {
   private before = 0;
   private calm = 0;
   private patience = PATIENCE;
-  /** Ist gerade erst schärfer geworden, muss sich noch bewähren. */
-  private tried = false;
+  /** Bildzeit vor dem letzten Schritt nach oben. 0 = kein Versuch offen. */
+  private tried = 0;
   /** So viele Messungen lang nicht mehr runterschalten, weil es nichts gebracht hat. */
   private resting = 0;
 
@@ -31,6 +33,11 @@ export class Sharpness {
 
   get ratio(): number {
     return this.steps[this.level];
+  }
+
+  /** Selbst mit weniger Bildpunkten als der Bildschirm hat läuft es noch nicht flüssig. */
+  get strained(): boolean {
+    return this.level > 0 && this.ratio < 1;
   }
 
   /** Neue Kulisse: Alte Messungen sagen über sie nichts aus. */
@@ -66,15 +73,20 @@ export class Sharpness {
       this.level--;
       return true;
     }
+    if (this.tried && time > this.tried * WORTH) {
+      this.patience = Math.min(200, this.patience * 2);
+      this.tried = 0;
+      this.calm = 0;
+      this.level++;
+      return true;
+    }
+    this.tried = 0;
     if (time > SLOW) {
       this.calm = 0;
       if (this.resting > 0) this.resting--;
       else if (this.level < this.steps.length - 1) {
         this.before = time;
         this.level++;
-        // War der letzte Versuch nach oben zu viel, mit dem nächsten länger warten.
-        if (this.tried) this.patience = Math.min(200, this.patience * 2);
-        this.tried = false;
         return true;
       }
       return false;
@@ -82,7 +94,7 @@ export class Sharpness {
     if (this.level === 0 || ++this.calm < this.patience) return false;
     this.calm = 0;
     this.level--;
-    this.tried = true;
+    this.tried = time;
     return true;
   }
 }
