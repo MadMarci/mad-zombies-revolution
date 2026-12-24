@@ -70,24 +70,32 @@ test('nach der Aufstellzeit beginnt der Kampf von selbst', () => {
   expect(sim.phase).toBe('fight');
 });
 
-test('wer 3 Sekunden niemanden auf dem Feld hat, verliert, Nachsetzen rettet', () => {
+test('wer niemanden mehr auf dem Feld hat, verliert sofort, auch mit Karten auf der Hand', () => {
   const sim = battle();
+  sim.place('a', 0, { col: 4, row: 3 });
   sim.place('b', 0, { col: 0, row: 3 });
   sim.start();
-  run(sim, 2.5);
-  sim.place('a', 0, { col: 4, row: 3 });
   run(sim, 1);
-  expect([sim.phase, sim.sides.a.empty]).toEqual(['fight', 0]);
-  sim.fighters = sim.fighters.filter((f) => f.side === 'b');
-  run(sim, 3.1);
+  expect(sim.phase).toBe('fight');
+  of(sim, 'a', 'schlurfer').hp = 0;
+  sim.step();
+  expect(sim.sides.a.hand.length).toBeGreaterThan(0);
   expect([sim.phase, sim.winner]).toEqual(['over', 'b']);
+});
+
+test('wer beim Aufstellen niemanden setzt, schickt seine erste Karte', () => {
+  const sim = battle();
+  run(sim, RULES.setupSeconds + 1);
+  expect(sim.phase).toBe('fight');
+  expect([sim.standing('a'), sim.standing('b')]).toEqual([1, 1]);
 });
 
 test('sind beide Felder leer, gewinnt, wer mehr Zombies übrig hat', () => {
   const winner = (a: number, b: number) => {
     const sim = battle(Array(a).fill('schlurfer'), Array(b).fill('schlurfer'));
-    sim.start();
-    run(sim, 3.1);
+    sim.start(); // schickt auf beiden Seiten je einen los
+    for (const fighter of sim.fighters) fighter.hp = 0;
+    sim.step();
     return sim.winner;
   };
   expect([winner(7, 6), winner(2, 9), winner(4, 4)]).toEqual(['a', 'b', 'draw']);
@@ -169,17 +177,17 @@ test('Vorschlag stellt Schützen hinter den Tank', () => {
   expect(suggestCell(sim, 'a', 'siffer')).toEqual({ col: 1, row: 1 });
 });
 
-test('auf leerem Feld kommt kein Nachschub, der das Ende immer wieder verschiebt', () => {
+test('der Computer beeilt sich, wenn nur noch einer steht', () => {
   const sim = battle();
-  sim.place('a', 0, { col: 2, row: 3 });
-  // b setzt alle fünf und verliert sie auf einen Schlag, 15 warten noch.
-  for (let col = 0; col < 5; col++) sim.place('b', 0, { col, row: 3 });
+  const slow = new Opponent(sim, 'b', 60);
+  sim.place('a', 0, { col: 0, row: 3 });
+  sim.place('b', 0, { col: 4, row: 3 });
   sim.start();
-  run(sim, 2.5); // der nächste Nachschub wäre in 0,5 Sekunden da
-  for (const fighter of sim.fighters) if (fighter.side === 'b') fighter.hp = 0;
-  run(sim, RULES.emptySeconds + 0.2);
-  expect(sim.sides.b.hand).toHaveLength(0);
-  expect([sim.phase, sim.winner]).toEqual(['over', 'a']);
+  for (let t = 0; t < 1.5; t += STEP) {
+    slow.step();
+    sim.step();
+  }
+  expect(sim.standing('b')).toBeGreaterThan(1);
 });
 
 test('Schlot: Nahkämpfer verbrennen sich, Schützen nicht', () => {

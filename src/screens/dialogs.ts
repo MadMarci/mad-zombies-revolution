@@ -30,7 +30,7 @@ export function openRules(): void {
       <li><b>Aufstellen:</b> Zieh Karten von unten auf ein Feld deiner Hälfte, oder klick erst die Karte und dann das Feld an. Du hast ${RULES.setupSeconds} Sekunden. Klick einen gesetzten Zombie an, um ihn zurückzunehmen, oder zieh ihn auf ein anderes Feld. Noch ein Klick auf eine gewählte Karte legt sie wieder weg.</li>
       <li><b>Kämpfen:</b> Alle laufen und kämpfen von selbst. Der gelbe Balken lädt den Special Move auf, der dann automatisch auslöst.</li>
       <li><b>Nachsetzen:</b> Unten rücken Zombies nach, höchstens ${HAND_SIZE} auf einmal. Setz sie jederzeit auf ein freies Feld.</li>
-      <li><b>Verloren:</b> Wer ${RULES.emptySeconds} Sekunden lang niemanden auf dem Feld hat, verliert. Solange dein Feld leer ist, kommt kein Nachschub. Heb dir also eine Karte auf.</li>
+      <li><b>Verloren:</b> Sobald eine Seite keinen Zombie mehr auf dem Feld hat, ist der Kampf sofort vorbei. Setz also nach, bevor dein letzter fällt.</li>
       <li><b>Danach:</b> Wer überlebt, ist sofort wieder bereit. Gefallene wachsen in ihrer Kaserne nach, solange springen Schlurfer ein.</li>
       <li><b>Tank:</b> Wer direkt hinter Schlammwanst steht, kann nicht einzeln angegriffen werden.</li>
       <li><b>Gift (grüner Balkenrand):</b> schadet über Zeit und springt beim Tod auf Nachbarn über.</li>

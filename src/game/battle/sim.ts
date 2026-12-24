@@ -21,8 +21,6 @@ export const RULES = {
   poisonSeconds: 4,
   maxPoison: 8,
   markFactor: 1.5,
-  /** So lange darf eine Seite ohne Zombie auf dem Feld sein, dann hat sie verloren. */
-  emptySeconds: 3,
   tauntRadius: 2.2,
   tauntSeconds: 4,
   blastRadius: 1.5,
@@ -77,8 +75,6 @@ interface SideState {
   /** Sekunden bis zum nächsten Nachschub und wie lange er insgesamt dauert. */
   refill: number;
   refillTotal: number;
-  /** Seit wie vielen Sekunden niemand mehr auf dem Feld steht. */
-  empty: number;
 }
 
 export type Cause = 'hit' | 'poison' | 'blast' | 'fog' | 'burn';
@@ -140,7 +136,7 @@ export class Battle {
     }
     // Special-Zombies zuerst: Ein einzelner käme sonst oft erst, wenn der Kampf schon vorbei ist.
     pile.sort((p, q) => Number(!!UNITS[q].sidequest) - Number(!!UNITS[p].sidequest));
-    return { hand: pile.splice(0, HAND_SIZE), pile, refill: 0, refillTotal: 0, empty: 0 };
+    return { hand: pile.splice(0, HAND_SIZE), pile, refill: 0, refillTotal: 0 };
   }
 
   /** Werte einer Zombie-Sorte auf dieser Seite, samt Stufe und Weg. */
@@ -188,6 +184,8 @@ export class Battle {
 
   start(): void {
     if (this.phase !== 'setup') return;
+    // Ein leeres Feld wäre sofort verloren. Wer nichts gesetzt hat, schickt seine erste Karte.
+    for (const side of ['a', 'b'] as const) if (!this.standing(side)) this.place(side, 0, { col: 2, row: 1 });
     this.phase = 'fight';
     this.time = 0;
     this.events.push({ type: 'start' });
@@ -246,9 +244,7 @@ export class Battle {
 
   private refill(side: Side): void {
     const state = this.sides[side];
-    // Auf leerem Feld retten nur noch Karten, die schon auf der Hand sind. Sonst käme der
-    // Nachschub immer kurz vor Ablauf der 3 Sekunden und der Kampf nähme kein Ende.
-    if (state.empty > 0 || !state.pile.length || state.hand.length >= HAND_SIZE) return;
+    if (!state.pile.length || state.hand.length >= HAND_SIZE) return;
     if (state.refillTotal === 0) state.refill = state.refillTotal = UNITS[state.pile[0]].cooldown;
     state.refill -= STEP;
     if (state.refill > 0) return;
@@ -525,28 +521,27 @@ export class Battle {
   }
 
   /**
-   * Story-Regel: Wer 3 Sekunden lang niemanden auf dem Feld hat, verliert.
+   * Story-Regel: Wer niemanden mehr auf dem Feld hat, verliert sofort.
    * Ranked entscheidet später über den König, nur diese Methode ist dann anders.
    */
   private finish(): void {
     this.fighters = this.fighters.filter((f) => f.hp > 0);
-    const lost = (side: Side) => {
-      const state = this.sides[side];
-      const standing = this.fighters.some((f) => f.side === side);
-      state.empty = standing ? 0 : state.empty + STEP;
-      return state.empty >= RULES.emptySeconds;
-    };
-    const [a, b] = [lost('a'), lost('b')];
-    if (!a && !b) return;
-    if (this.sides.a.empty > 0 && this.sides.b.empty > 0) {
+    const [a, b] = [this.standing('a'), this.standing('b')];
+    if (a && b) return;
+    if (!a && !b) {
       // Beide Felder leer: Es gewinnt, wer noch mehr Zombies übrig hat.
       const more = this.remaining('a') - this.remaining('b');
       this.winner = more > 0 ? 'a' : more < 0 ? 'b' : 'draw';
     } else {
-      this.winner = a ? 'b' : 'a';
+      this.winner = a ? 'a' : 'b';
     }
     this.phase = 'over';
     this.events.push({ type: 'end', winner: this.winner });
+  }
+
+  /** So viele Zombies stehen gerade auf dem Feld. */
+  standing(side: Side): number {
+    return this.fighters.filter((f) => f.side === side).length;
   }
 
   /** Zombies, die noch nicht auf dem Feld waren. */

@@ -49,8 +49,8 @@ export class Opponent {
     this.wait -= STEP;
     const state = this.battle.sides[this.side];
     if (this.battle.phase === 'over') return;
-    // Mit leerem Feld wird es eng, dann nicht lange überlegen.
-    if (state.empty > 0) this.wait = Math.min(this.wait, 0.8);
+    // Fällt der Letzte, ist es vorbei. Dann nicht lange überlegen.
+    if (this.battle.phase === 'fight' && this.battle.standing(this.side) <= 1) this.wait = Math.min(this.wait, 0.8);
     if (this.wait > 0) return;
     this.wait = this.battle.phase === 'setup' ? 0.35 : this.delay;
     const unit = state.hand[0];

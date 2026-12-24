@@ -1,7 +1,7 @@
 import { DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, WebGLRenderTarget, SRGBColorSpace, type WebGLRenderer } from 'three';
 import { createFigure, type FigureId } from './figure';
 
-const SIZE = 160;
+const SIZE = 320;
 const cache = new Map<FigureId, string>();
 
 /** Bild einer Figur für Karten und Knöpfe, direkt aus dem 3D-Modell. So passt es immer dazu. */
