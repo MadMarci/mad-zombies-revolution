@@ -20,6 +20,9 @@ import { inkedMaterial } from './shapes';
 
 type Clip = 'idle' | 'walk' | 'attack' | 'special' | 'death';
 const OUTLINE = 0.03;
+/** Auftauchen: so lange unter der Erde, so lange im Sprung, in Sekunden. */
+const UNDERGROUND = 0.28;
+const LEAP = 0.42;
 /** So schnell geht eine abgebrochene Bewegung in die nächste über. */
 const FADE_SECONDS = 0.15;
 
@@ -36,6 +39,8 @@ export class ModelFigure implements Figure {
   private readonly ink = outlineMaterial();
   private readonly melt: Dissolve;
   private flash = 0;
+  /** Sekunden seit dem Abtauchen, null = steht normal auf dem Boden. */
+  private emerging: number | null = null;
   /** Laufender Angriff oder Special. */
   private move: AnimationAction | null = null;
   /** Abgebrochene Bewegung, die noch ausklingt. */
@@ -107,6 +112,10 @@ export class ModelFigure implements Figure {
 
   special(): void {
     this.start(this.clips.special ? 'special' : 'attack');
+  }
+
+  emerge(): void {
+    this.emerging = 0;
   }
 
   private start(name: Clip): void {
@@ -187,6 +196,13 @@ export class ModelFigure implements Figure {
     this.mixer.update(dt);
 
     this.inner.scale.setScalar(1 + this.puff * 0.2);
+    if (this.emerging !== null) {
+      this.emerging += dt;
+      const t = (this.emerging - UNDERGROUND) / LEAP;
+      // Von ganz unten im Bogen über den Boden hinaus und landen.
+      this.inner.position.y = t <= 0 ? -2 : t >= 1 ? 0 : -2 * (1 - t) ** 3 + Math.sin(t * Math.PI) * 0.8;
+      if (t >= 1) this.emerging = null;
+    }
     for (const material of this.materials) {
       const glow = material.userData.glow;
       material.emissive.setRGB(glow.r + this.flash * 0.4, glow.g + this.flash * 0.14, glow.b + this.flash * 0.08);

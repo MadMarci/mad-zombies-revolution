@@ -231,7 +231,7 @@ export const UNITS: Record<UnitId, UnitType> = {
     cooldown: 6,
     shieldsBehind: true,
     lastStand: true,
-    special: { id: 'patch', name: 'Ersatzteile', text: 'Näht sich an, was in seiner Nähe gefallen ist, egal von wem. Heilt 40 je Gefallenem.', charge: 3 },
+    special: { id: 'patch', name: 'Ersatzteile', text: 'Näht sich an, was in seiner Nähe gefallen ist, egal von wem. Heilt 28 je Gefallenem.', charge: 3 },
   },
   schocker: {
     name: 'Schocker',

@@ -117,7 +117,20 @@ test('Karte ziehen, Karte anklicken und Zombie zurücknehmen', async ({ page }) 
   await page.keyboard.press('Escape');
   await expect(page.locator('.slot.selected')).toHaveCount(0);
 
-  // Gesetzte Figur umziehen, dann vom Feld herunterziehen.
+  await page.getByRole('button', { name: 'Rückzug' }).click();
+  await expect(page.locator('.map')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+// Eigener Test, damit die 30 Sekunden Aufstellzeit auch auf langsamen Testrechnern reichen.
+test('Gesetzten Zombie umziehen und vom Feld herunterziehen', async ({ page }) => {
+  const errors = await open(page);
+  await startLevel(page, 'Das Massengrab');
+  await page.waitForTimeout(1500); // Kamerafahrt abwarten
+  await page.locator('[data-card="1"]').click();
+  await page.locator('[data-tile="1-3"]').click();
+  await expect(page.locator('[data-card]')).toHaveCount(4);
+
   const center = async (selector: string) => {
     const box = (await page.locator(selector).boundingBox())!;
     return [box.x + box.width / 2, box.y + box.height / 2] as const;

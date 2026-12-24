@@ -507,6 +507,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
         const from = toWorld(event.fromX, event.fromY);
         const to = toWorld(fighter.x, fighter.y);
         view.figure.root.position.copy(to);
+        view.figure.emerge?.();
         for (const hole of [from, to]) fx.puddle(hole, 0x0c1216, 1.5, 1500, 0.95);
         fx.burst(from, 0x6fa8b8, 12, 1);
         // Eine Erdspur zeigt, wo er unten durchläuft.
