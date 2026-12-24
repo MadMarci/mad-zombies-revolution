@@ -141,6 +141,9 @@ const DESIGNS: Record<FigureId, () => Design> = {
     ],
   }),
 
+  // Hat ein fertiges Modell. Nur falls das nicht lädt, steht hier jemand Dickes.
+  schlot: () => DESIGNS.schlammwanst(),
+
   rohrkriecher: () => ({
     crawls: true,
     joints: { body: [0, 0.4, 0], head: [0, 0.62, 0.45], armL: [0.3, 0.6, 0.25], armR: [-0.3, 0.6, 0.25], legL: [0.2, 0.42, -0.35], legR: [-0.2, 0.42, -0.35] },

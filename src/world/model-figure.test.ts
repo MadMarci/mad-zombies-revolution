@@ -75,7 +75,8 @@ test('Schritte richten sich nach dem echten Tempo', () => {
     move(2); // Tempo einpendeln lassen
     const before = hips(figure);
     move(1);
-    return hips(figure) - before;
+    // Der Startpunkt ist zufällig, die Schleife kann also mittendrin von 100 auf 0 springen.
+    return (hips(figure) - before + 100) % 100;
   };
   expect(steps(0.8)).toBeCloseTo(1, 1);
   expect(steps(1.6)).toBeCloseTo(2, 1);

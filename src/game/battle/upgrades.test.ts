@@ -107,3 +107,16 @@ test('jeder Weg lohnt sich', () => {
   const rates = (Object.keys(PATHS) as TrainableId[]).flatMap((id) => (['a', 'b'] as const).map((path) => [`${PATHS[id][path].name}`, winRate(id, path)] as const));
   for (const [name, rate] of rates) expect(rate, name).toBeGreaterThan(0.5);
 });
+
+test('Vulkan trifft weiter, Kruste hält mehr aus', () => {
+  expect(powerOf('schlot', { stage: 3, path: 'b' }).data.hp).toBeGreaterThan(UNITS.schlot.hp * 2);
+  const reach = (upgrades: Partial<Record<UnitId, Upgrade>>) => {
+    const sim = duel([['schlot', 2, 0]], [['schlammwanst', 2, 0], ['siffer', 2, 1]], upgrades);
+    charge(sim);
+    const [near, far] = all(sim, 'b');
+    near.stun = far.stun = 99;
+    until(sim, () => near.hp < near.maxHp);
+    return far.hp < far.maxHp;
+  };
+  expect([reach({}), reach({ schlot: { stage: 3, path: 'a' } })]).toEqual([false, true]);
+});

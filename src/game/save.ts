@@ -1,4 +1,4 @@
-import { countSpecialists, DECK_SIZE, MAX_COPIES, setCopies, type DeckCounts } from './deck';
+import { countSpecialists, DECK_SIZE, maxCopies, setCopies, type DeckCounts } from './deck';
 import { LEVELS, type Level, type LevelId } from './levels';
 import type { BuildingId } from './buildings';
 import { isTrainable, type Upgrade } from './upgrades';
@@ -81,7 +81,7 @@ export function loadSave(storage: Storage): Save {
       const { stage, path } = data.upgrades?.[id] ?? {};
       if ((stage === 2 || stage === 3) && (path === 'a' || path === 'b')) upgrades[id] = { stage, path };
       const times = data.healing?.[id];
-      if (Array.isArray(times)) healing[id] = times.map(count).filter(Boolean).slice(0, MAX_COPIES);
+      if (Array.isArray(times)) healing[id] = times.map(count).filter(Boolean).slice(0, maxCopies(id));
     }
     return {
       records,

@@ -11,7 +11,7 @@ import type { Game, ScreenName } from '../main';
 import { tileKey, toWorld, type TileLook } from '../world/battlefield';
 import { ATTACKS, AURA, FIELD, SPECIALS, type Blow } from '../world/attacks';
 import { Marks } from '../world/effects';
-import { createFigure, type Figure } from '../world/figure';
+import { createFigure, sizeOf, type Figure } from '../world/figure';
 import { turnTo } from '../world/scenery';
 import { openRules } from './dialogs';
 import { html } from './html';
@@ -19,7 +19,6 @@ import { coffinIcon, pips } from './icons';
 import { fallenNote } from './buildings';
 import { spoilsView } from './spoils';
 
-const FIGURE_SCALE = 0.86;
 /** So lange zittert ein Blindgänger, bevor es knallt. */
 const FUSE = 420;
 
@@ -313,19 +312,19 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
   }
 
   /** Aufgewertete Zombies sind etwas größer, damit man sie auf dem Feld erkennt. */
-  function sizeOf({ side, type }: Pick<Fighter, 'side' | 'type'>): number {
-    return FIGURE_SCALE * (1 + 0.07 * (battle.power(side, type).stage - 1));
+  function scaleOf({ side, type }: Pick<Fighter, 'side' | 'type'>): number {
+    return sizeOf(type) * (1 + 0.07 * (battle.power(side, type).stage - 1));
   }
 
   function addView(fighter: Fighter): View {
     const figure = createFigure(fighter.type);
-    figure.root.scale.setScalar(sizeOf(fighter));
+    figure.root.scale.setScalar(scaleOf(fighter));
     figure.root.position.copy(toWorld(fighter.x, fighter.y));
     figure.root.rotation.y = fighter.side === 'a' ? Math.PI : 0;
     const bar = html(`<div class="bar side-${fighter.side}"><i class="hp"></i><i class="charge"></i></div>`);
     field.actors.add(figure.root);
     find('.bars').append(bar);
-    const marks = new Marks(AURA / FIGURE_SCALE);
+    const marks = new Marks(AURA / scaleOf(fighter));
     figure.root.add(marks.object);
     const view = { side: fighter.side, figure, bar, marks, shown: '' };
     views.set(fighter.id, view);
@@ -341,7 +340,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
 
   function renderBar(fighter: Fighter, view: View): void {
     const head = view.figure.root.position.clone();
-    head.y = 1.55;
+    head.y = scaleOf(fighter) * 1.6 + 0.15;
     const { x, y } = stage.project(head);
     view.bar.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
     const special = UNITS[fighter.type].special;
@@ -443,7 +442,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
     if (!ghost) {
       ghost = { figure: createFigure(wanted.unit), unit: wanted.unit };
       ghost.figure.makeGhost();
-      ghost.figure.root.scale.setScalar(FIGURE_SCALE);
+      ghost.figure.root.scale.setScalar(sizeOf(wanted.unit));
       ghost.figure.root.rotation.y = Math.PI;
       field.actors.add(ghost.figure.root);
     }
@@ -468,7 +467,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
         }
         fx.burst(figure.root.position.clone().setY(0.1), 0xa08a66, 7, 0.7);
         if (fighter.side === 'a') own.set(fighter.id, fighter.type);
-        const size = sizeOf(fighter);
+        const size = scaleOf(fighter);
         void stage.tween(260, (t) => {
           const bounce = 1 + Math.sin(t * Math.PI) * 0.25;
           figure.root.scale.setScalar(size * (0.3 + 0.7 * t) * bounce);
@@ -520,6 +519,10 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
         if (!view) return;
         if (event.cause === 'poison') {
           fx.burst(chest(view), 0x9be84a, 1, 0.4);
+          return;
+        }
+        if (event.cause === 'burn') {
+          fx.burst(chest(view), 0xff7a2a, 3, 0.6);
           return;
         }
         const show = () => {
@@ -588,7 +591,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
         figure.dispose();
       });
     } else if (type !== 'rohrkriecher' && type !== 'schlurfer') {
-      const strike = blow(view, targetId === null ? undefined : views.get(targetId));
+      const strike = { ...blow(view, targetId === null ? undefined : views.get(targetId)), radius: battle.power(view.side, type).perks.eruptionRadius };
       void stage.wait(230).then(() => SPECIALS[type](strike));
     }
   }

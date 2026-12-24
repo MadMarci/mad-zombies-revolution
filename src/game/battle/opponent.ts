@@ -4,6 +4,7 @@ import { COLS, STEP, type Battle, type Cell, type Side } from './sim';
 /** Bevorzugte Reihen je Zombie, vorne zuerst. Hilft dem Computer und dem Knopf „Automatisch“. */
 const ROWS_FOR: Record<UnitId, number[]> = {
   schlammwanst: [0, 1, 2, 3],
+  schlot: [0, 1, 2, 3],
   grabenbrecher: [0, 1, 2, 3],
   schlurfer: [0, 1, 2, 3],
   blindgaenger: [1, 0, 2, 3],

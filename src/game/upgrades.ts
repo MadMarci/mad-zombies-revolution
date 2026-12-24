@@ -33,6 +33,11 @@ export interface Perks {
   execute?: number;
   /** Ladung, die jeder Treffer stiehlt. */
   steal?: number;
+  /** Radius von Ausbruch und Glut. */
+  eruptionRadius?: number;
+  /** Faktoren auf Leben und Schaden, zusätzlich zur Stufe. */
+  toughness?: number;
+  strength?: number;
   blastRadius?: number;
   blastDamage?: number;
   /** Explodiert auch, wenn er besiegt wird. */
@@ -153,6 +158,22 @@ export const PATHS: Record<TrainableId, Record<PathId, Path>> = {
       },
     },
   },
+  schlot: {
+    a: {
+      name: 'Vulkan',
+      stages: {
+        2: { text: 'Ausbruch und Glut reichen deutlich weiter.', perks: { eruptionRadius: 2.1 } },
+        3: { text: 'Der Ausbruch setzt eine riesige Fläche in Glut.', perks: { eruptionRadius: 2.6 } },
+      },
+    },
+    b: {
+      name: 'Kruste',
+      stages: {
+        2: { text: 'Hält 40 % mehr aus, schlägt dafür 20 % schwächer zu.', perks: { toughness: 1.4, strength: 0.8 } },
+        3: { text: 'Hält 80 % mehr aus, schlägt dafür 20 % schwächer zu.', perks: { toughness: 1.8, strength: 0.8 } },
+      },
+    },
+  },
 };
 
 /** Jede Stufe bringt außerdem etwas mehr Leben und Schaden. */
@@ -174,8 +195,8 @@ export function powerOf(type: UnitId, upgrade?: Upgrade): Power {
   return {
     data: {
       ...data,
-      hp: Math.round(data.hp * growth),
-      damage: Math.round(data.damage * growth * 10) / 10,
+      hp: Math.round(data.hp * growth * (perks.toughness ?? 1)),
+      damage: Math.round(data.damage * growth * (perks.strength ?? 1) * 10) / 10,
       ...(perks.poison && { poison: perks.poison }),
     },
     perks,
@@ -184,5 +205,5 @@ export function powerOf(type: UnitId, upgrade?: Upgrade): Power {
 }
 
 /** Seltene findet man weniger oft, darum brauchen sie weniger Exemplare. */
-const RARE: UnitId[] = ['rohrkriecher', 'blindgaenger'];
+const RARE: UnitId[] = ['rohrkriecher', 'blindgaenger', 'schlot'];
 export const copiesFor = (type: UnitId, stage: 2 | 3): number => (RARE.includes(type) ? { 2: 5, 3: 15 } : { 2: 10, 3: 30 })[stage];

@@ -1,4 +1,4 @@
-import { MAX_COPIES } from './deck';
+import { maxCopies } from './deck';
 import type { Save } from './save';
 import { copiesFor, isTrainable, MAX_STAGE, type PathId, type Stage } from './upgrades';
 import type { UnitId } from './units';
@@ -60,7 +60,7 @@ export const BUILDINGS: Record<BuildingId, BuildingType> = {
     short: 'Spezialisten',
     text: 'Für alle, die durch Rohre kriechen oder plötzlich explodieren.',
     cost: { 2: 600, 3: 2000 },
-    units: ['rohrkriecher', 'blindgaenger'],
+    units: ['rohrkriecher', 'blindgaenger', 'schlot'],
   },
 };
 
@@ -148,15 +148,15 @@ export function fell(save: Save, unit: UnitId, now: number): void {
   const home = barracksOf(unit);
   if (!home) return;
   const times = growing(save, unit, now);
-  if (times.length >= MAX_COPIES) return;
+  if (times.length >= maxCopies(unit)) return;
   save.healing[unit] = [...times, now + BREED_TIME[stageOf(save, home)]].sort((a, b) => a - b);
 }
 
 /** Wann die nächsten Gefallenen dieser Sorte fertig sind, der früheste zuerst. */
 export const growing = (save: Save, unit: UnitId, now: number): number[] => (save.healing[unit] ?? []).filter((time) => time > now);
 
-/** Von jeder Sorte gibt es höchstens MAX_COPIES. So viele davon sind kampfbereit. */
-export const readyCount = (save: Save, unit: UnitId, now: number): number => MAX_COPIES - growing(save, unit, now).length;
+/** Von jeder Sorte gibt es höchstens `maxCopies`. So viele davon sind kampfbereit. */
+export const readyCount = (save: Save, unit: UnitId, now: number): number => maxCopies(unit) - growing(save, unit, now).length;
 
 /** Das Deck, wie es jetzt kämpfen kann. Lücken füllen beim Aufstellen Schlurfer. */
 export function readyDeck(save: Save, now: number): Save['deck'] {

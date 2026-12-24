@@ -3,7 +3,7 @@ import { BARRACKS_IDS, type BarracksId, type BuildingId } from '../game/building
 import type { UnitId } from '../game/units';
 import type { Stage } from '../game/upgrades';
 import { barracks, Brood, cryptExtras, demolish, meatHeap, pitExtras, PLOTS } from './buildings';
-import { createFigure, type Figure } from './figure';
+import { createFigure, sizeOf, type Figure } from './figure';
 import { bonePile, crate, deadTree, fence, fireBarrel, glowSprite, ground, groundGlow, mist, nightScene, prop, tombstone, turnTo } from './scenery';
 import { ball, box, cone, limb, seeded, tube, type Vec } from './shapes';
 import type { Place } from './stage';
@@ -232,7 +232,7 @@ export class Base implements Place {
     this.walkers = units.map((unit, i) => {
       const figure = createFigure(unit);
       figure.root.position.set(-3.2 + i * 1.05, 0, 2.6 + (i % 2) * 1.5);
-      figure.root.scale.setScalar(0.92);
+      figure.root.scale.setScalar(sizeOf(unit) * 1.07);
       this.herd.add(figure.root);
       return { figure, goal: figure.root.position.clone(), rest: 1 + i * 0.8 };
     });

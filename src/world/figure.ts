@@ -36,8 +36,15 @@ export interface Figure {
   dispose(): void;
 }
 
+/** Abweichungen fertiger Modelle: `size` = Größe im Spiel, `stride` = Tempo, zu dem walk in Originalgröße passt. */
+const BUILD: Partial<Record<FigureId, { size: number; stride: number }>> = {
+  siffer: { size: 1.05, stride: 0.8 },
+  schlot: { size: 1.4, stride: 0.7 },
+};
+export const sizeOf = (id: FigureId): number => (modelOf(id) && BUILD[id]?.size) || 0.86;
+
 /** Fertiges 3D-Modell, wenn es eins gibt, sonst der Platzhalter. */
 export function createFigure(id: FigureId): Figure {
   const model = modelOf(id);
-  return model ? new ModelFigure(model, remainsOf(id)) : new PlaceholderFigure(id);
+  return model ? new ModelFigure(model, remainsOf(id), BUILD[id]?.stride) : new PlaceholderFigure(id);
 }

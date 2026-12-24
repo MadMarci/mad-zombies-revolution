@@ -20,8 +20,6 @@ import { inkedMaterial } from './shapes';
 
 type Clip = 'idle' | 'walk' | 'attack' | 'special' | 'death';
 const OUTLINE = 0.02;
-/** Zu diesem Tempo passt walk in Originalgröße, in Einheiten pro Sekunde. */
-const WALK_SPEED = 0.8;
 /** So schnell geht eine abgebrochene Bewegung in die nächste über. */
 const FADE_SECONDS = 0.15;
 
@@ -47,7 +45,7 @@ export class ModelFigure implements Figure {
   private readonly lastPlace = new Vector3();
   private speed = 0;
 
-  constructor(model: Model, readonly remains = ASH) {
+  constructor(model: Model, readonly remains = ASH, private readonly stride = 0.8) {
     this.melt = new Dissolve(remains.color);
     this.melt.apply(this.ink);
     this.inner = new Group();
@@ -194,7 +192,7 @@ export class ModelFigure implements Figure {
     }
   }
 
-  /** Schritte passen zum echten Weg über den Boden, sonst rutschen die Füße. */
+  /** `stride` ist das Tempo, zu dem walk in Originalgröße passt. Schritte passen zum echten Weg über den Boden, sonst rutschen die Füße. */
   private pace(dt: number): number {
     const { position, scale } = this.root;
     if (dt > 0) {
@@ -202,7 +200,7 @@ export class ModelFigure implements Figure {
       this.speed += (now - this.speed) * Math.min(1, dt * 8);
       this.lastPlace.copy(position);
     }
-    return Math.max(0.3, this.speed / (WALK_SPEED * scale.z));
+    return Math.max(0.3, this.speed / (this.stride * scale.z));
   }
 
   dispose(): void {

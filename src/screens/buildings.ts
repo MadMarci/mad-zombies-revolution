@@ -23,7 +23,7 @@ import {
   type BarracksId,
   type BuildingId,
 } from '../game/buildings';
-import { MAX_COPIES } from '../game/deck';
+import { maxCopies } from '../game/deck';
 import { LEVELS } from '../game/levels';
 import { clock } from '../game/rewards';
 import { storeSave } from '../game/save';
@@ -141,7 +141,7 @@ function trainee(game: Game, unit: UnitId, now: number, sure: boolean): string {
   if (!isTrainable(unit)) return '';
   if (!save.collection.includes(unit)) {
     const level = LEVELS.find((l) => l.reward === unit);
-    return `<li class="trainee locked">${face(game, unit, false)}<div><b>Unbekannt</b><p>Wartet hier: ${level?.name}.</p></div></li>`;
+    return `<li class="trainee locked">${face(game, unit, false)}<div><b>Unbekannt</b><p>Wartet hier: ${UNITS[unit].sidequest ?? level?.name}.</p></div></li>`;
   }
   const { data } = powerOf(unit, save.upgrades[unit]);
   const stage = unitStage(save, unit);
@@ -155,7 +155,7 @@ function trainee(game: Game, unit: UnitId, now: number, sure: boolean): string {
     <div class="who">${face(game, unit)}
       <div><h3>${UNITS[unit].name} ${pips(stage)}</h3>
         <p class="stats">${data.hp} Leben, ${data.damage.toLocaleString('de')} Schaden${chosen ? `, Weg: ${paths[chosen].name}` : ''}</p>
-        <p class="crew">${Array.from({ length: MAX_COPIES }, (_, i) => `<i class="${i < readyCount(save, unit, now) ? 'ready' : ''}"></i>`).join('')}
+        <p class="crew">${Array.from({ length: maxCopies(unit) }, (_, i) => `<i class="${i < readyCount(save, unit, now) ? 'ready' : ''}"></i>`).join('')}
           ${times.length ? `<span>${times.length} ${times.length === 1 ? 'wächst' : 'wachsen'} nach, der nächste in <b data-until="${times[0]}">${countdown(times[0], now)}</b></span> <button class="link" type="button" data-hurry>Sofort fertig (Testhilfe)</button>` : '<span>Alle bereit</span>'}</p>
       </div>
     </div>

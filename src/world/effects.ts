@@ -15,7 +15,7 @@ import {
   type Scene,
 } from 'three';
 import { glowSprite } from './scenery';
-import { canvasTexture } from './shapes';
+import { canvasTexture, seeded } from './shapes';
 import type { Stage } from './stage';
 
 /** Kurzlebige Effekte. Jeder räumt sich selbst weg. */
@@ -114,6 +114,24 @@ export class Effects {
     });
   }
 
+  /** Glühender Boden mit Rissen, aus dem Funken steigen. Der Rand zeigt, bis wohin es schadet. */
+  embers(at: Vector3, radius: number, ms: number): void {
+    const floor = new Mesh(square, new MeshBasicMaterial({ map: lavaTexture(), transparent: true, depthWrite: false }));
+    floor.rotation.set(-Math.PI / 2, 0, Math.random() * 6);
+    floor.position.copy(at).setY(0.045);
+    let sparks = 0;
+    void this.play(floor, ms, (t) => {
+      const seconds = (t * ms) / 1000;
+      floor.scale.setScalar(radius * 2 * Math.min(1, 0.3 + seconds * 2.5));
+      floor.material.opacity = Math.min(1, (1 - t) * 5) * (0.85 + Math.sin(seconds * 5) * 0.15);
+      for (; sparks < seconds * 5; sparks++) {
+        const angle = Math.random() * 6.3;
+        const reach = Math.sqrt(Math.random()) * radius * 0.85;
+        this.burst(new Vector3(at.x + Math.cos(angle) * reach, 0.05, at.z + Math.sin(angle) * reach), 0xff8a30, 1, 0.5);
+      }
+    });
+  }
+
   /** Fliegender Schleimklumpen, hinterlässt eine Lache. */
   async glob(from: Vector3, to: Vector3, color: number, size: number, arc: number, ms: number): Promise<void> {
     const blob = new Group();
@@ -205,6 +223,30 @@ function once(draw: (c: CanvasRenderingContext2D) => void): () => CanvasTexture 
   let texture: CanvasTexture | undefined;
   return () => (texture ??= canvasTexture(128, 128, draw));
 }
+
+const lavaTexture = once((c) => {
+  const heat = c.createRadialGradient(64, 64, 8, 64, 64, 62);
+  heat.addColorStop(0, '#ffb340e6');
+  heat.addColorStop(0.55, '#e8501acc');
+  heat.addColorStop(0.92, '#7a1a0a99');
+  heat.addColorStop(1, '#7a1a0a00');
+  c.fillStyle = heat;
+  c.fillRect(0, 0, 128, 128);
+  // Erkaltete Schollen, dazwischen leuchtet es.
+  const random = seeded(5);
+  c.fillStyle = '#1c0d0ae0';
+  for (let i = 0; i < 46; i++) {
+    const angle = random() * 6.3;
+    const reach = Math.sqrt(random()) * 55;
+    const size = 4 + random() * 5;
+    c.beginPath();
+    for (let k = 0; k < 6; k++) {
+      const turn = (k / 6) * 6.283 + random() * 0.5;
+      c.lineTo(64 + Math.cos(angle) * reach + Math.cos(turn) * size, 64 + Math.sin(angle) * reach + Math.sin(turn) * size);
+    }
+    c.fill();
+  }
+});
 
 const starTexture = once((c) => {
   c.beginPath();
