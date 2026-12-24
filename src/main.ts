@@ -1,5 +1,6 @@
 import '@fontsource/new-rocker/latin-400.css';
 import './style.css';
+import { clockOf, settle } from './game/buildings';
 import { LEVELS, STAGE_LEVELS, type RegionId } from './game/levels';
 import { loadSave, nextLevel, type Save } from './game/save';
 import { baseScreen } from './screens/base';
@@ -40,6 +41,7 @@ const world = createWorld();
 if (world) {
   await loadModels();
   const save = loadSave(localStorage);
+  settle(save, clockOf(save));
   const level = nextLevel(save);
   const { region, number } = LEVELS[level];
   // Angefangenes Gebiet gleich wieder aufschlagen.

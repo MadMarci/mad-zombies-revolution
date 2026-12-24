@@ -1,5 +1,8 @@
 import { Group, PointLight, Vector3 } from 'three';
+import { BARRACKS_IDS, type BarracksId, type BuildingId } from '../game/buildings';
 import type { UnitId } from '../game/units';
+import type { Stage } from '../game/upgrades';
+import { barracks, Brood, cryptExtras, demolish, meatHeap, pitExtras, PLOTS } from './buildings';
 import { createFigure, sizeOf, type Figure } from './figure';
 import { bonePile, crate, deadTree, fence, fireBarrel, glowSprite, ground, groundGlow, mist, nightScene, prop, tombstone, turnTo } from './scenery';
 import { ball, box, cone, limb, seeded, tube, type Vec } from './shapes';
@@ -73,8 +76,8 @@ const gate = () =>
       box([0.07, 0.07, 0.82], [-0.82, 1.7, 0.42], 0x33373c),
       ball(0.17, [0, 2.55, 0.1], [1, 1, 1], 0xcfc29c),
     ],
-    [6.1, 0, -1.1],
-    -0.45,
+    [9.5, 0, 0],
+    -0.5,
   );
 
 /** Das Massengrab, aus dem du geklettert bist. */
@@ -93,7 +96,7 @@ function pit(): Group {
       limb([1.5, 0.3, 1.3], [2.1, 1.3, 1.0], 0.05, 0x6b4a2b),
       box([0.3, 0.4, 0.06], [2.2, 1.5, 0.95], 0x8f989a, [0, 0, -0.5]),
     ],
-    [-5.6, 0, 0.9],
+    [0, 0, 0],
   );
   const slime = groundGlow(0x6fdc3a, 4.2, 0.85);
   slime.scale.y = 0.75;
@@ -109,63 +112,118 @@ interface Walker {
   rest: number;
 }
 
+/** So sieht die Basis gerade aus. */
+export interface BaseLook {
+  /** 0 = Kaserne ist noch verschüttet. */
+  stages: Record<BuildingId, Stage | 0>;
+  /** Wie voll die Fleischgrube ist, 0 bis 1. */
+  meat: number;
+  /** Kasernen, in denen gerade jemand nachwächst. */
+  busy: Record<BarracksId, boolean>;
+}
+
+const HOME = new Vector3(0, 0, -3.3);
+const PIT = new Vector3(-9.6, 0, 0);
+
 export class Base implements Place {
-  readonly scene = nightScene(12);
-  readonly target = new Vector3(0.1, 1.1, 0);
-  readonly direction = new Vector3(0, 0.92, 1);
-  readonly width = 16;
-  readonly height = 10.4;
+  readonly scene = nightScene(15);
+  readonly target = new Vector3(0, 1, 0.5);
+  readonly direction = new Vector3(0, 0.95, 1);
+  readonly width = 24;
+  readonly height = 13.8;
   /** Wo die Schilder der Orte hängen. */
-  readonly signs = { crypt: new Vector3(-0.4, 0.2, 0.1), gate: new Vector3(6.1, 0.35, -0.6) };
-  private readonly fire = fireBarrel([2.9, 0, 2.6]);
-  private readonly fog = mist(8, 24, 14, 12);
+  readonly signs: Record<BuildingId | 'gate', Vector3> = {
+    gruft: new Vector3(-0.2, 0.2, -0.9),
+    gate: new Vector3(9.4, 0.2, 0.8),
+    grube: new Vector3(-9.6, 0.1, 1.3),
+    krieger: new Vector3(-5.6, 0, -1.6),
+    tank: new Vector3(5.6, 0, -1.6),
+    gift: new Vector3(-5.8, 0, 6.4),
+    spezial: new Vector3(5.8, 0, 6.4),
+  };
+  private readonly fire = fireBarrel([3.1, 0, 1.3]);
+  private readonly fog = mist(8, 28, 16, 12);
   private readonly hero = createFigure('held');
   private readonly herd = new Group();
+  private readonly heap = meatHeap();
+  private readonly broods = Object.fromEntries(BARRACKS_IDS.map((id) => [id, new Brood()])) as Record<BarracksId, Brood>;
+  /** Was von der Stufe abhängt, samt der gezeigten Stufe. */
+  private readonly built = new Map<BuildingId, { stage: Stage | 0; group: Group }>();
   private walkers: Walker[] = [];
 
   constructor() {
     const { scene } = this;
     const home = crypt();
-    home.position.set(0, 0, -2.2);
+    home.position.copy(HOME);
     home.scale.setScalar(1.12);
-    this.hero.root.position.set(1.7, 0, 1.7);
+    const hole = pit();
+    hole.position.copy(PIT);
+    hole.add(this.heap.object);
+    for (const id of BARRACKS_IDS) {
+      const { at, turn } = PLOTS[id];
+      const side = Math.sign(at.x);
+      this.broods[id].object.position.set(at.x - side * 2.5, 0, at.z + 1.4);
+      this.broods[id].object.rotation.y = turn;
+      scene.add(this.broods[id].object);
+    }
+    this.hero.root.position.set(1.9, 0, 1);
     this.hero.root.rotation.y = 0.25;
     scene.add(
       ground({
         seed: 4,
-        size: 52,
+        size: 60,
         dirt: ['#4b4552', '#5d5560', '#3b3645', '#665c60'],
         grass: ['#28504c', '#356058', '#1f4140', '#4a7352', '#2d5a4a'],
         growth: (x, z) => {
-          const path = Math.min(Math.abs(z - 1.1 + x * 0.12) / 1.5, Math.hypot(x + 0.3, z - 0.6) / 2.6);
+          // Trampelpfade laufen vom Platz in der Mitte zu jedem Gebäude.
+          const slope = Math.abs(Math.abs(z - 1) - Math.abs(x) * 0.62) / 1.3;
+          const path = Math.min(Math.abs(z - 1) / 1.4, Math.abs(x) < 7.5 ? slope : 9, Math.hypot(x, (z - 1.8) * 1.1) / 3.4);
           return Math.min(1, path * 0.75);
         },
       }),
       home,
       gate(),
-      pit(),
+      hole,
       this.hero.root,
       this.herd,
       this.fire.object,
       this.fog.object,
-      deadTree([-7.6, 0, -4], 3, 1.6),
-      deadTree([-3.7, 0, -5.4], 17, 1.3),
-      deadTree([4.3, 0, -5], 8, 1.5),
-      deadTree([8.8, 0, -4.6], 5, 1.5),
-      deadTree([8.6, 0, 3.6], 25, 1.1),
-      fence(4.6, [-6, 0, -3.1], 0.12),
-      fence(3.6, [3.6, 0, -3.3], -0.25),
-      tombstone([-3.2, 0, -1.9], 0.3, 1),
-      tombstone([-4.3, 0, -1.5], 0.1, 0),
-      tombstone([-3.4, 0, 3.6], 0.3, 2),
-      tombstone([-7.6, 0, 3.4], 0.5, 1),
-      tombstone([3.3, 0, -1.2], -0.3, 2),
-      tombstone([6.6, 0, 3], -0.3, 3),
-      crate([3.8, 0, 2.3], 0.4, 0.8),
-      crate([4.4, 0, 2.9], 1.1, 0.6),
-      bonePile([-1.8, 0, 3.8]),
-      bonePile([5, 0, 0.9]),
+      deadTree([-10.4, 0, -4.6], 3, 1.6),
+      deadTree([-3.4, 0, -6.4], 17, 1.4),
+      deadTree([3.4, 0, -6.6], 8, 1.5),
+      deadTree([10.6, 0, -5], 5, 1.6),
+      deadTree([11.4, 0, 3.4], 25, 1.2),
+      deadTree([-11.4, 0, 4.4], 31, 1.3),
+      fence(3.2, [-9.4, 0, -2.2], 0.12),
+      fence(2.4, [10.3, 0, -1.6], -0.2),
+      tombstone([-3.2, 0, -3.1], 0.3, 1),
+      tombstone([-3.6, 0, -1.2], 0.1, 0),
+      tombstone([3.3, 0, -2.6], -0.3, 2),
+      tombstone([-9.2, 0, 6], 0.3, 2),
+      tombstone([9.4, 0, 5.4], -0.2, 1),
+      tombstone([-9.6, 0, 4.2], 0.5, 1),
+      crate([4.1, 0, 1.2], 0.4, 0.8),
+      crate([4.6, 0, 1.9], 1.1, 0.6),
+      bonePile([-3.6, 0, 1.1]),
+      bonePile([2.4, 0, 5.4]),
     );
+  }
+
+  /** Baut nur um, was sich seit dem letzten Mal geändert hat. */
+  setLook({ stages, meat, busy }: BaseLook): void {
+    for (const [id, stage] of Object.entries(stages) as [BuildingId, Stage | 0][]) {
+      const old = this.built.get(id);
+      if (old?.stage === stage) continue;
+      if (old) demolish(old.group);
+      const group = id === 'gruft' ? cryptExtras((stage || 1) as Stage) : id === 'grube' ? pitExtras((stage || 1) as Stage) : barracks(id, stage);
+      group.position.copy(id === 'gruft' ? HOME : id === 'grube' ? PIT : PLOTS[id].at);
+      if (id === 'gruft') group.scale.setScalar(1.12);
+      else if (id !== 'grube') group.rotation.y = PLOTS[id].turn;
+      this.scene.add(group);
+      this.built.set(id, { stage, group });
+    }
+    this.heap.show(meat);
+    for (const id of BARRACKS_IDS) this.broods[id].object.visible = busy[id];
   }
 
   /** Deine Zombies schlurfen in der Basis herum. */
@@ -173,7 +231,7 @@ export class Base implements Place {
     for (const { figure } of this.walkers) figure.dispose();
     this.walkers = units.map((unit, i) => {
       const figure = createFigure(unit);
-      figure.root.position.set(-3 + i * 1.15, 0, 2.6 + (i % 2) * 1.1);
+      figure.root.position.set(-3.2 + i * 1.05, 0, 2.6 + (i % 2) * 1.5);
       figure.root.scale.setScalar(sizeOf(unit) * 1.07);
       this.herd.add(figure.root);
       return { figure, goal: figure.root.position.clone(), rest: 1 + i * 0.8 };
@@ -184,6 +242,7 @@ export class Base implements Place {
     this.fire.update(time);
     this.fog.update(dt);
     this.hero.update(dt, time);
+    for (const id of BARRACKS_IDS) this.broods[id].update(time);
     for (const walker of this.walkers) {
       const { root } = walker.figure;
       const way = walker.goal.clone().sub(root.position);
@@ -197,7 +256,7 @@ export class Base implements Place {
         walker.rest -= dt;
         if (walker.rest <= 0) {
           walker.rest = 2 + Math.random() * 5;
-          walker.goal.set(-4 + Math.random() * 7.6, 0, 2.4 + Math.random() * 1.9);
+          walker.goal.set(-3.4 + Math.random() * 6.8, 0, 2.2 + Math.random() * 3);
         }
       }
       walker.figure.update(dt, time);

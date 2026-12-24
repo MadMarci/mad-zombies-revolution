@@ -1,3 +1,4 @@
+import { powerOf, type Power, type Upgrade } from '../upgrades';
 import { UNITS, type UnitId, type UnitType } from '../units';
 
 /**
@@ -66,6 +67,7 @@ interface Embers {
   side: Side;
   x: number;
   y: number;
+  radius: number;
   time: number;
 }
 
@@ -84,7 +86,9 @@ export type Cause = 'hit' | 'poison' | 'blast' | 'fog' | 'burn';
 export type SimEvent =
   | { type: 'spawn'; fighter: number }
   | { type: 'attack'; fighter: number; target: number; ranged: boolean }
-  | { type: 'special'; fighter: number; target: number | null }
+  | { type: 'special'; fighter: number; target: number | null; /** Weiteres Ziel desselben Specials. */ again?: boolean }
+  /** Trifft auch andere um das Ziel herum, Radius in Feldern. */
+  | { type: 'splash'; x: number; y: number; radius: number; kind: 'poison' | 'force' }
   | { type: 'burrow'; fighter: number; fromX: number; fromY: number }
   | { type: 'hurt'; fighter: number; amount: number; cause: Cause }
   | { type: 'death'; fighter: number }
@@ -103,6 +107,8 @@ export interface Army {
   units: UnitId[];
   /** Anteil des normalen Lebens, macht frühe Gegner leichter. */
   health?: number;
+  /** Stufen und Wege der Zombies, ohne Eintrag gilt Stufe 1. */
+  upgrades?: Partial<Record<UnitId, Upgrade>>;
 }
 
 export class Battle {
@@ -113,6 +119,8 @@ export class Battle {
   fighters: Fighter[] = [];
   readonly sides: Record<Side, SideState>;
   private readonly health: Record<Side, number>;
+  private readonly upgrades: Record<Side, NonNullable<Army['upgrades']>>;
+  private readonly powers: Record<Side, Partial<Record<UnitId, Power>>> = { a: {}, b: {} };
   private events: SimEvent[] = [];
   private nextId = 1;
   private fogTick = 0;
@@ -121,6 +129,7 @@ export class Battle {
   constructor(a: Army, b: Army, private seed = 1) {
     this.sides = { a: this.deal(a), b: this.deal(b) };
     this.health = { a: a.health ?? 1, b: b.health ?? 1 };
+    this.upgrades = { a: a.upgrades ?? {}, b: b.upgrades ?? {} };
   }
 
   private deal({ units }: Army): SideState {
@@ -132,6 +141,11 @@ export class Battle {
     // Special-Zombies zuerst: Ein einzelner käme sonst oft erst, wenn der Kampf schon vorbei ist.
     pile.sort((p, q) => Number(!!UNITS[q].sidequest) - Number(!!UNITS[p].sidequest));
     return { hand: pile.splice(0, HAND_SIZE), pile, refill: 0, refillTotal: 0, empty: 0 };
+  }
+
+  /** Werte einer Zombie-Sorte auf dieser Seite, samt Stufe und Weg. */
+  power(side: Side, type: UnitId): Power {
+    return (this.powers[side][type] ??= powerOf(type, this.upgrades[side][type]));
   }
 
   private random(): number {
@@ -180,7 +194,7 @@ export class Battle {
   }
 
   private spawn(side: Side, type: UnitId, cell: Cell): void {
-    const data = UNITS[type];
+    const { data } = this.power(side, type);
     const hp = Math.round(data.hp * this.health[side]);
     const fighter: Fighter = {
       id: this.nextId++,
@@ -262,7 +276,7 @@ export class Battle {
       glow.time -= STEP;
       if (Math.ceil(glow.time * 2) === before) continue;
       for (const f of this.fighters) {
-        if (f.side === glow.side || Math.hypot(f.x - glow.x, f.y - glow.y) > RULES.eruptionRadius) continue;
+        if (f.side === glow.side || Math.hypot(f.x - glow.x, f.y - glow.y) > glow.radius) continue;
         this.hurt(f, RULES.emberPerSecond / 2, 'burn');
       }
     }
@@ -286,7 +300,7 @@ export class Battle {
       return;
     }
     f.wait -= STEP;
-    const data = UNITS[f.type];
+    const { data, perks } = this.power(f.side, f.type);
     const { special } = data;
     if (special?.id === 'ignite' && f.hp < f.maxHp * 0.3) return this.ignite(f);
     if (special && f.wait <= 0 && f.charge >= special.charge && this.useSpecial(f, data)) return;
@@ -303,7 +317,10 @@ export class Battle {
       f.wait = data.interval;
       f.charge += 1;
       this.events.push({ type: 'attack', fighter: f.id, target: target.id, ranged: data.range > 1.2 });
-      this.strike(target, data.damage, data.poison);
+      this.strike(f, target, data.damage, data.poison);
+      if (perks.spray && data.poison) this.spray(f, target, perks.spray, data.poison);
+      const { spikes } = this.power(target.side, target.type).perks;
+      if (spikes && data.range <= 1.2) this.addPoison(f, spikes);
       this.scorch(f, target);
     }
   }
@@ -341,8 +358,21 @@ export class Battle {
     return closest(choices, near);
   }
 
-  private strike(to: Fighter, damage: number, poison = 0): void {
-    let amount = damage;
+  /** Alle Gegner um das Ziel herum, ohne das Ziel selbst. */
+  private around(f: Fighter, center: Fighter, radius: number): Fighter[] {
+    return this.enemiesOf(f).filter((e) => e !== center && Math.hypot(e.x - center.x, e.y - center.y) <= radius);
+  }
+
+  private spray(f: Fighter, center: Fighter, radius: number, poison: number): void {
+    this.events.push({ type: 'splash', x: center.x, y: center.y, radius, kind: 'poison' });
+    for (const enemy of this.around(f, center, radius)) this.addPoison(enemy, poison);
+  }
+
+  private strike(from: Fighter, to: Fighter, damage: number, poison = 0): void {
+    const { berserk = 0, execute = 0, steal = 0 } = this.power(from.side, from.type).perks;
+    let amount = damage * (1 + berserk * (1 - from.hp / from.maxHp));
+    if (to.hp < to.maxHp / 2) amount *= 1 + execute;
+    to.charge = Math.max(0, to.charge - steal);
     if (to.marked) {
       amount *= RULES.markFactor;
       to.marked = false;
@@ -363,22 +393,26 @@ export class Battle {
   }
 
   private useSpecial(f: Fighter, data: UnitType): boolean {
+    const { perks } = this.power(f.side, f.type);
     const near = (e: Fighter) => Math.hypot(e.x - f.x, e.y - f.y);
     const enemies = this.enemiesOf(f);
     const target = this.chooseTarget(f, data);
     if (!target) return false;
     const inRange = near(target) <= data.range + UNITS[target.type].radius;
-    const announce = (on: Fighter | null) => {
+    const announce = (on: Fighter | null, again = false) => {
       f.charge = 0;
       f.wait = data.interval;
-      this.events.push({ type: 'special', fighter: f.id, target: on?.id ?? null });
+      this.events.push({ type: 'special', fighter: f.id, target: on?.id ?? null, ...(again && { again }) });
     };
     switch (data.special!.id) {
       case 'rage':
         if (!inRange) return false;
         announce(target);
-        target.stun = Math.max(target.stun, 1);
-        this.strike(target, data.damage * 2.4);
+        if (perks.cleave) this.events.push({ type: 'splash', x: target.x, y: target.y, radius: perks.cleave, kind: 'force' });
+        for (const enemy of [target, ...(perks.cleave ? this.around(f, target, perks.cleave) : [])]) {
+          enemy.stun = Math.max(enemy.stun, 1);
+          this.strike(f, enemy, data.damage * 2.4);
+        }
         this.scorch(f, target);
         return true;
       case 'taunt':
@@ -389,15 +423,20 @@ export class Battle {
       case 'bile':
         if (!inRange) return false;
         announce(target);
-        this.strike(target, data.damage, 4);
+        this.strike(f, target, data.damage, perks.bile ?? 4);
+        if (perks.spray) this.spray(f, target, perks.spray, perks.bile ?? 4);
         return true;
       case 'crosshair': {
         // Übers ganze Feld: der gefährlichste, den man anvisieren darf.
         const open = enemies.filter((e) => !this.isShielded(e));
-        const best = closest(open.length ? open : enemies, (e) => -UNITS[e.type].damage * 10 + e.hp / 100)!;
-        announce(best);
-        this.strike(best, data.damage * 1.5);
-        best.marked = best.hp > 0;
+        const choices = open.length ? open : enemies;
+        for (let i = 0; i < (perks.marks ?? 1) && choices.length; i++) {
+          const best = closest(choices, (e) => -UNITS[e.type].damage * 10 + e.hp / 100)!;
+          choices.splice(choices.indexOf(best), 1);
+          announce(best, i > 0);
+          this.strike(f, best, data.damage * (perks.shot ?? 1.5));
+          best.marked = best.hp > 0;
+        }
         return true;
       }
       case 'burrow': {
@@ -412,38 +451,44 @@ export class Battle {
         return true;
       }
       case 'eruption': {
-        const close = enemies.filter((e) => near(e) <= RULES.eruptionRadius);
+        const radius = perks.eruptionRadius ?? RULES.eruptionRadius;
+        const close = enemies.filter((e) => near(e) <= radius);
         if (!close.length) return false;
         announce(null);
         f.wait = 2.2; // so lange stampft und brüllt er
-        this.embers.push({ side: f.side, x: f.x, y: f.y, time: RULES.emberSeconds });
-        for (const enemy of close) this.strike(enemy, RULES.eruptionDamage);
+        this.embers.push({ side: f.side, x: f.x, y: f.y, radius, time: RULES.emberSeconds });
+        for (const enemy of close) this.strike(f, enemy, RULES.eruptionDamage);
         return true;
       }
       case 'ignite':
-        if (!enemies.some((e) => near(e) <= RULES.blastRadius)) return false;
+        if (!enemies.some((e) => near(e) <= (perks.blastRadius ?? RULES.blastRadius))) return false;
         this.ignite(f);
         return true;
     }
   }
 
   private ignite(f: Fighter): void {
+    const { blastRadius, blastDamage, blastPoison } = this.power(f.side, f.type).perks;
+    f.hp = 0; // zuerst, sonst zünden sich zwei Blindgänger endlos gegenseitig
     this.events.push({ type: 'special', fighter: f.id, target: null });
     for (const enemy of this.enemiesOf(f)) {
-      if (Math.hypot(enemy.x - f.x, enemy.y - f.y) > RULES.blastRadius) continue;
+      if (Math.hypot(enemy.x - f.x, enemy.y - f.y) > (blastRadius ?? RULES.blastRadius)) continue;
       const poison = enemy.poison * RULES.poisonPerSecond * RULES.poisonSeconds;
       enemy.poison = 0;
-      this.hurt(enemy, RULES.blastDamage + poison, 'blast');
+      if (blastPoison) this.addPoison(enemy, blastPoison);
+      this.hurt(enemy, (blastDamage ?? RULES.blastDamage) + poison, 'blast');
     }
-    f.hp = 0;
     this.events.push({ type: 'death', fighter: f.id });
   }
 
   private hurt(f: Fighter, amount: number, cause: Cause): void {
     if (f.hp <= 0) return;
+    const { armor = 0, lastBlast } = this.power(f.side, f.type).perks;
+    if (cause === 'hit' || cause === 'blast') amount *= 1 - armor;
     f.hp = Math.max(0, f.hp - amount);
     this.events.push({ type: 'hurt', fighter: f.id, amount, cause });
     if (f.hp > 0) return;
+    if (lastBlast) return this.ignite(f);
     this.events.push({ type: 'death', fighter: f.id });
     // Gift springt vom Gefallenen auf Kameraden dicht daneben.
     if (!f.poison) return;

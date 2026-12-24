@@ -282,6 +282,11 @@ h1 span:last-child {
 .home footer {
   align-items: center;
   justify-content: space-between;
+  pointer-events: none;
+}
+
+.home footer > * {
+  pointer-events: auto;
 }
 
 .herd {
@@ -455,6 +460,7 @@ h1 span:last-child {
 }
 
 .slot.unit {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -523,6 +529,274 @@ h1 span:last-child {
   width: 6rem;
   pointer-events: none;
   opacity: 0.85;
+}
+
+/* --- Gebäude der Basis --- */
+
+.pips {
+  display: inline-flex;
+  gap: 0.1rem;
+  vertical-align: middle;
+}
+
+.pips svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: #55495f;
+}
+
+.pips .on {
+  fill: var(--ember);
+}
+
+.slot .pips {
+  position: absolute;
+  top: 0.2rem;
+  left: 0.2rem;
+}
+
+.slot .pips svg {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
+.slot .pips svg:not(.on),
+.slot .pips[aria-label='Stufe 1'] {
+  display: none;
+}
+
+.help {
+  position: absolute;
+  top: max(0.75rem, env(safe-area-inset-top));
+  right: max(0.75rem, env(safe-area-inset-right));
+}
+
+.sign.closed {
+  filter: grayscale(0.7) brightness(0.75);
+}
+
+.sign.closed b {
+  color: #cbbfae;
+}
+
+.sign.busy small {
+  color: #c9ff7d;
+}
+
+/* Pfeil nach oben: Hier kannst du gerade etwas aufwerten. */
+.sign.offer::after {
+  content: '';
+  position: absolute;
+  top: -0.5rem;
+  right: -0.1rem;
+  width: 1.7rem;
+  height: 1.7rem;
+  background: var(--slime);
+  clip-path: polygon(50% 0, 100% 52%, 70% 52%, 70% 100%, 30% 100%, 30% 52%, 0 52%);
+  animation: hop 1.2s ease-in-out infinite;
+}
+
+@keyframes hop {
+  50% { transform: translateY(-4px); }
+}
+
+.harvest {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2.75rem;
+  padding: 0.2rem 0.9rem 0.2rem 0.6rem;
+  border: 3px solid #0d070f;
+  border-radius: 1.5rem;
+  background: #4f7f1c;
+  box-shadow: inset 0 0 0 2px #a6ee3f88, 0 4px 10px #000a;
+  text-shadow: var(--inked);
+  font-size: 1.125rem;
+}
+
+.harvest:hover {
+  filter: brightness(1.2);
+}
+
+.works {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+
+.building .stats,
+.trainee .stats {
+  color: #cdbf9d;
+}
+
+.upgrade {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  flex: none;
+}
+
+.price {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.pit-box {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.meter {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  border: 2px solid #0a0806;
+  border-radius: 0.6rem;
+  background: #14110e;
+  text-align: center;
+}
+
+.meter i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #5d8a22;
+}
+
+.meter b {
+  position: relative;
+  text-shadow: var(--inked);
+}
+
+.trainees {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 0.75rem;
+  margin-top: 0.9rem;
+}
+
+.trainee {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border: 2px solid #0a0806;
+  border-radius: 0.8rem;
+  background: #3a3027;
+}
+
+.trainee.locked {
+  flex-direction: row;
+  align-items: center;
+  background: #211d19;
+  color: #b3a88f;
+}
+
+.trainee h3 {
+  margin: 0;
+}
+
+.who {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.crew {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.9375rem;
+}
+
+.crew i {
+  width: 0.8rem;
+  height: 0.8rem;
+  border: 2px solid #0a0806;
+  border-radius: 50%;
+  background: #55495f;
+}
+
+.crew .ready {
+  background: var(--slime);
+}
+
+.crew span {
+  margin-left: 0.3rem;
+}
+
+.crew [data-until] {
+  font-variant-numeric: tabular-nums;
+}
+
+.cost {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.paths {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.path {
+  flex: 1;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.7rem;
+  border: 2px solid #0a0806;
+  border-radius: 0.7rem;
+  background: linear-gradient(#4d7a1d, #365a12);
+  box-shadow: inset 0 0 0 2px #a6ee3f66;
+  text-align: left;
+  font-size: 0.875rem;
+  line-height: 1.3;
+}
+
+.path b {
+  display: block;
+  font-size: 1.0625rem;
+}
+
+.path:hover:not(:disabled) {
+  filter: brightness(1.2);
+}
+
+.path:disabled {
+  cursor: default;
+  background: #2a231d;
+  box-shadow: inset 0 0 0 2px var(--edge);
+}
+
+.path.taken {
+  background: #4a2a18;
+  box-shadow: inset 0 0 0 2px var(--ember);
+}
+
+.trainee > .link {
+  align-self: start;
+  text-align: left;
+}
+
+.helpers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0.9rem 0;
+}
+
+.panel-body > .wide {
+  margin-top: 0.75rem;
+}
+
+.fallen {
+  font-size: 0.9375rem;
 }
 
 /* --- Fenster --- */
@@ -1184,7 +1458,8 @@ dialog::backdrop {
 @media (prefers-reduced-motion: reduce) {
   .circle.open,
   .coffin .coffin-icon,
-  .loot-list .find {
+  .loot-list .find,
+  .sign.offer::after {
     animation: none;
   }
 }
@@ -1207,8 +1482,45 @@ dialog::backdrop {
     font-size: 1.125rem;
   }
 
+  .sign {
+    padding: 0.3rem 0.8rem 0.4rem 0.5rem;
+  }
+
+  .sign svg {
+    width: 1.6rem;
+    height: 1.6rem;
+  }
+
   .sign small {
+    font-size: 0.75rem;
+  }
+
+  .home .sign b {
+    font-size: 1rem;
+  }
+
+  [data-sign='gate'] small {
     display: none;
+  }
+
+  .harvest {
+    font-size: 0.9375rem;
+  }
+
+  /* Die Reihe der Köpfe würde die vorderen Kasernen verdecken, sie stehen ja auch in der Gruft. */
+  .herd,
+  .status p:first-of-type span {
+    display: none;
+  }
+
+  .status .face {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .trainee {
+    gap: 0.35rem;
+    padding: 0.5rem;
   }
 
   .message {

@@ -1,10 +1,13 @@
+import { clockOf, readyCount, settle } from '../game/buildings';
 import { countSpecialists, DECK_SIZE, MAX_COPIES, maxCopies, setCopies } from '../game/deck';
 import { LEVELS } from '../game/levels';
 import { HAND_SIZE, RULES } from '../game/battle/sim';
 import { addUnit, newSave, storeSave } from '../game/save';
 import { COMBOS, UNITS, type UnitId } from '../game/units';
+import { isTrainable, PATHS, powerOf } from '../game/upgrades';
 import type { Game } from '../main';
 import { html } from './html';
+import { pips } from './icons';
 
 /** Fenster über dem Spiel. Verschwindet beim Schließen wieder aus der Seite. */
 export function openDialog(title: string, body: string): HTMLDialogElement {
@@ -38,7 +41,8 @@ export function openDeck(game: Game, changed: () => void): void {
       <p>${DECK_SIZE} Zombies ziehen mit in den Kampf, jede Sorte höchstens ${MAX_COPIES} Mal, Special-Zombies nur einmal. Die liegen dafür immer auf deiner Starthand. Freie Plätze füllen Schlurfer auf.</p>
       <ul class="cards">${ids
         .map((id) => {
-          const unit = UNITS[id];
+          const upgrade = game.save.upgrades[id];
+          const { data: unit, stage } = powerOf(id, upgrade);
           if (!collection.includes(id)) {
             if (unit.sidequest) {
               return `<li class="card locked">${face(game, id, false)}<div><b>${unit.role}</b><p>Wartet in der Sidequest „${unit.sidequest}“. Die gibt es noch nicht, zum Ausprobieren kannst du ihn dir schon holen.</p><button class="button" type="button" data-try="${id}">Zum Testen freischalten</button></div></li>`;
@@ -48,11 +52,12 @@ export function openDeck(game: Game, changed: () => void): void {
           }
           const count = id === 'schlurfer' ? DECK_SIZE - used : (deck[id] ?? 0);
           return `<li class="card">${face(game, id)}
-            <div><b>${unit.name}</b> <span>${unit.role}</span>
+            <div><b>${unit.name}</b> <span>${unit.role}</span> ${isTrainable(id) ? pips(stage) : ''}
               <p>${unit.text}</p>
               ${unit.special ? `<p><b>${unit.special.name}:</b> ${unit.special.text}</p>` : ''}
-              <p class="stats">${unit.hp} Leben, ${unit.damage} Schaden, ${unit.cooldown} s Nachschub</p>
-              ${id === 'schlurfer' ? '' : `<p class="stats">${game.save.copies[id] ?? 0} Exemplare gesammelt</p>`}
+              ${upgrade && isTrainable(id) ? `<p><b>Weg ${PATHS[id][upgrade.path].name}:</b> ${PATHS[id][upgrade.path].stages[upgrade.stage].text}</p>` : ''}
+              <p class="stats">${unit.hp} Leben, ${unit.damage.toLocaleString('de')} Schaden, ${unit.cooldown} s Nachschub</p>
+              ${id === 'schlurfer' ? '' : `<p class="stats">${game.save.copies[id] ?? 0} Exemplare, ${readyCount(game.save, id, clockOf(game.save))} von ${maxCopies(id)} bereit</p>`}
             </div>
             <div class="count">${
               id === 'schlurfer'
@@ -95,6 +100,7 @@ export function openDeck(game: Game, changed: () => void): void {
         return;
       }
       Object.assign(game.save, newSave());
+      settle(game.save, clockOf(game.save));
       game.level = 0;
       game.view = null;
       storeSave(game.storage, game.save);
@@ -113,6 +119,7 @@ export function openRules(): void {
       <li><b>Kämpfen:</b> Alle laufen und kämpfen von selbst. Der gelbe Balken lädt den Special Move auf, der dann automatisch auslöst.</li>
       <li><b>Nachsetzen:</b> Unten rücken Zombies nach, höchstens ${HAND_SIZE} auf einmal. Setz sie jederzeit auf ein freies Feld.</li>
       <li><b>Verloren:</b> Wer ${RULES.emptySeconds} Sekunden lang niemanden auf dem Feld hat, verliert. Solange dein Feld leer ist, kommt kein Nachschub. Heb dir also eine Karte auf.</li>
+      <li><b>Danach:</b> Wer überlebt, ist sofort wieder bereit. Gefallene wachsen in ihrer Kaserne nach, solange springen Schlurfer ein.</li>
       <li><b>Tank:</b> Wer direkt hinter Schlammwanst steht, kann nicht einzeln angegriffen werden.</li>
       <li><b>Gift (grüner Balkenrand):</b> schadet über Zeit und springt beim Tod auf Nachbarn über.</li>
       <li><b>Glühender Boden:</b> Nach Schlots Ausbruch verbrennen Gegner, die darauf stehen. Wer Schlot im Nahkampf schlägt, verbrennt sich auch.</li>

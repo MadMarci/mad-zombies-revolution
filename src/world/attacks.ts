@@ -13,14 +13,15 @@ export interface Blow {
   to: Vector3;
   /** Blickrichtung des Angreifers. */
   facing: number;
+  /** Reichweite von Schlots Ausbruch in Feldern, wenn ein Weg sie ändert. */
+  radius?: number;
 }
 
 /** Ein Feld ist in der Welt ungefähr so breit. */
-const FIELD = 1.45;
+export const FIELD = 1.45;
 const high = (at: Vector3, y: number) => at.clone().setY(y);
 /** Siffers Mund: kurz vor dem Gesicht, damit nichts aus dem Hinterkopf fliegt. */
 const mouth = ({ from, facing }: Blow) => new Vector3(from.x + Math.sin(facing) * 0.37, 1.28, from.z + Math.cos(facing) * 0.37);
-const LAVA = RULES.eruptionRadius * FIELD;
 const between = ({ from, to }: Blow, share: number, y: number) => from.clone().lerp(to, share).setY(y);
 
 export const ATTACKS: Record<UnitId, (blow: Blow) => void> = {
@@ -68,15 +69,16 @@ export const SPECIALS: Record<Exclude<UnitId, 'schlurfer' | 'blindgaenger' | 'ro
     stage.rumble(0.07);
   },
   siffer: (blow) => void blow.fx.glob(mouth(blow), high(blow.to, 0.4), 0xb6ff3a, 0.32, 2, 480),
-  schlot: ({ fx, stage, from }) => {
-    fx.shockwave(from, 0xff6a1a, LAVA, 520);
+  schlot: ({ fx, stage, from, radius = RULES.eruptionRadius }) => {
+    const lava = radius * FIELD;
+    fx.shockwave(from, 0xff6a1a, lava, 520);
     fx.burst(high(from, 0.2), 0xff6a1a, 30, 2.4);
     fx.burst(high(from, 0.3), 0xffd05a, 12, 1.7);
-    fx.embers(from, LAVA, RULES.emberSeconds * 1000);
+    fx.embers(from, lava, RULES.emberSeconds * 1000);
     stage.rumble(0.2);
     // Danach brüllt er.
     void stage.wait(870).then(() => {
-      fx.shockwave(high(from, 0), 0xffc04a, LAVA * 0.7, 600);
+      fx.shockwave(high(from, 0), 0xffc04a, lava * 0.7, 600);
       fx.burst(high(from, 2), 0xff8a30, 10, 1.2);
       stage.rumble(0.08);
     });
@@ -87,5 +89,4 @@ export const SPECIALS: Record<Exclude<UnitId, 'schlurfer' | 'blindgaenger' | 'ro
     stage.rumble(0.05);
   },
 };
-export const BLAST = RULES.blastRadius * FIELD;
 export const AURA = RULES.tauntRadius * FIELD;

@@ -1,6 +1,7 @@
 import type { Vector3 } from 'three';
 import { Opponent, suggestCell } from '../game/battle/opponent';
 import { Battle, COLS, HAND_SIZE, ROWS, RULES, STEP, type Cell, type Fighter, type Side, type SimEvent } from '../game/battle/sim';
+import { clockOf, fell, readyDeck } from '../game/buildings';
 import { buildArmy } from '../game/deck';
 import { LEVELS } from '../game/levels';
 import { clock, coffinFor, recordWin } from '../game/rewards';
@@ -8,19 +9,21 @@ import { storeSave } from '../game/save';
 import { UNITS, type UnitId } from '../game/units';
 import type { Game, ScreenName } from '../main';
 import { tileKey, toWorld, type TileLook } from '../world/battlefield';
-import { ATTACKS, AURA, BLAST, SPECIALS, type Blow } from '../world/attacks';
+import { ATTACKS, AURA, FIELD, SPECIALS, type Blow } from '../world/attacks';
 import { Marks } from '../world/effects';
 import { createFigure, sizeOf, type Figure } from '../world/figure';
 import { turnTo } from '../world/scenery';
 import { openRules } from './dialogs';
 import { html } from './html';
-import { coffinIcon } from './icons';
+import { coffinIcon, pips } from './icons';
+import { fallenNote } from './buildings';
 import { spoilsView } from './spoils';
 
 /** So lange zittert ein Blindgänger, bevor es knallt. */
 const FUSE = 420;
 
 interface View {
+  side: Side;
   figure: Figure;
   bar: HTMLElement;
   marks: Marks;
@@ -36,7 +39,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
   const { effects: fx } = field;
   const level = LEVELS[game.level];
   const battle = new Battle(
-    { units: buildArmy(save.deck) },
+    { units: buildArmy(readyDeck(save, clockOf(save))), upgrades: save.upgrades },
     { units: buildArmy(level.enemies), health: level.enemyHealth },
     Math.floor(Math.random() * 2 ** 31),
   );
@@ -46,6 +49,9 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
   const corpses = new Set<Figure>();
   /** Von einer Explosion getroffen: fällt erst, wenn es knallt. */
   const blasted = new Set<number>();
+  /** Eigene Zombies auf dem Feld. Wer fällt, muss in der Basis nachwachsen. */
+  const own = new Map<number, UnitId>();
+  const fallen: UnitId[] = [];
   let selected: number | null = null;
   let hovered: { side: Side; cell: Cell } | null = null;
   let ghost: { figure: Figure; unit: UnitId } | null = null;
@@ -305,17 +311,22 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
     ghost?.figure.update(dt, time);
   }
 
+  /** Aufgewertete Zombies sind etwas größer, damit man sie auf dem Feld erkennt. */
+  function scaleOf({ side, type }: Pick<Fighter, 'side' | 'type'>): number {
+    return sizeOf(type) * (1 + 0.07 * (battle.power(side, type).stage - 1));
+  }
+
   function addView(fighter: Fighter): View {
     const figure = createFigure(fighter.type);
-    figure.root.scale.setScalar(sizeOf(fighter.type));
+    figure.root.scale.setScalar(scaleOf(fighter));
     figure.root.position.copy(toWorld(fighter.x, fighter.y));
     figure.root.rotation.y = fighter.side === 'a' ? Math.PI : 0;
     const bar = html(`<div class="bar side-${fighter.side}"><i class="hp"></i><i class="charge"></i></div>`);
     field.actors.add(figure.root);
     find('.bars').append(bar);
-    const marks = new Marks(AURA / sizeOf(fighter.type));
+    const marks = new Marks(AURA / scaleOf(fighter));
     figure.root.add(marks.object);
-    const view = { figure, bar, marks, shown: '' };
+    const view = { side: fighter.side, figure, bar, marks, shown: '' };
     views.set(fighter.id, view);
     return view;
   }
@@ -329,7 +340,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
 
   function renderBar(fighter: Fighter, view: View): void {
     const head = view.figure.root.position.clone();
-    head.y = sizeOf(fighter.type) * 1.6 + 0.15;
+    head.y = scaleOf(fighter) * 1.6 + 0.15;
     const { x, y } = stage.project(head);
     view.bar.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
     const special = UNITS[fighter.type].special;
@@ -405,7 +416,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
       const unit = cards[i];
       if (!unit) return '<div class="slot"></div>';
       return `<button class="slot unit${i === selected ? ' selected' : ''}" type="button" data-card="${i}" aria-pressed="${i === selected}">
-        <img src="${world.portrait(unit)}" alt="" draggable="false" /><b>${UNITS[unit].name}</b><span>${UNITS[unit].role}</span></button>`;
+        <img src="${world.portrait(unit)}" alt="" draggable="false" /><b>${UNITS[unit].name}</b><span>${UNITS[unit].role}</span>${pips(battle.power('a', unit).stage)}</button>`;
     }).join('');
   }
 
@@ -455,9 +466,11 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
           say(`Der Gegner setzt nach: ${UNITS[fighter.type].name}`);
         }
         fx.burst(figure.root.position.clone().setY(0.1), 0xa08a66, 7, 0.7);
+        if (fighter.side === 'a') own.set(fighter.id, fighter.type);
+        const size = scaleOf(fighter);
         void stage.tween(260, (t) => {
           const bounce = 1 + Math.sin(t * Math.PI) * 0.25;
-          figure.root.scale.setScalar(sizeOf(fighter.type) * (0.3 + 0.7 * t) * bounce);
+          figure.root.scale.setScalar(size * (0.3 + 0.7 * t) * bounce);
         });
         break;
       }
@@ -472,8 +485,16 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
         break;
       }
       case 'special':
-        special(event.fighter, event.target);
+        special(event.fighter, event.target, event.again);
         break;
+      case 'splash': {
+        const at = toWorld(event.x, event.y);
+        void stage.wait(event.kind === 'poison' ? 330 : 230).then(() => {
+          fx.shockwave(at, event.kind === 'poison' ? 0x9be84a : 0xff7a42, event.radius * FIELD, 420);
+          if (event.kind === 'poison') fx.puddle(at, 0x7fd63a, event.radius * 2 * FIELD, 700, 0.35);
+        });
+        break;
+      }
       case 'burrow': {
         const view = views.get(event.fighter);
         const fighter = battle.get(event.fighter);
@@ -515,6 +536,13 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
         break;
       }
       case 'death': {
+        const lost = own.get(event.fighter);
+        if (lost) {
+          // Sofort speichern, damit auch Rückzug oder Neuladen niemanden zurückholt.
+          fallen.push(lost);
+          fell(save, lost, clockOf(save));
+          storeSave(game.storage, save);
+        }
         const view = views.get(event.fighter);
         if (!view) return;
         views.delete(event.fighter);
@@ -541,13 +569,15 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
     return { fx, stage, from: position.clone(), to: to.figure.root.position.clone(), facing: rotation.y };
   }
 
-  function special(id: number, targetId: number | null): void {
+  function special(id: number, targetId: number | null, again = false): void {
     const view = views.get(id);
     if (!view) return;
     const type = battle.get(id)?.type ?? 'blindgaenger'; // nur er ist nach seinem Special schon weg
     const { figure } = view;
-    label(view, UNITS[type].special!.name);
-    figure.special();
+    if (!again) {
+      label(view, UNITS[type].special!.name);
+      figure.special();
+    }
     if (type === 'blindgaenger') {
       // Aus der Liste nehmen: Er fällt nicht um, er platzt.
       views.delete(id);
@@ -555,12 +585,13 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
       view.marks.dispose();
       corpses.add(figure);
       void stage.wait(FUSE).then(() => {
-        void fx.explode(chest(view), BLAST);
+        const { blastRadius = RULES.blastRadius } = battle.power(view.side, type).perks;
+        void fx.explode(chest(view), blastRadius * FIELD);
         corpses.delete(figure);
         figure.dispose();
       });
     } else if (type !== 'rohrkriecher' && type !== 'schlurfer') {
-      const strike = blow(view, targetId === null ? undefined : views.get(targetId));
+      const strike = { ...blow(view, targetId === null ? undefined : views.get(targetId)), radius: battle.power(view.side, type).perks.eruptionRadius };
       void stage.wait(230).then(() => SPECIALS[type](strike));
     }
   }
@@ -616,6 +647,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
         <h2>${won ? 'Sieg!' : winner === 'draw' ? 'Unentschieden' : 'Überrannt!'}</h2>
         ${won ? '<p>Der Gegner hatte 3 Sekunden lang niemanden mehr auf dem Feld.</p>' : ''}
         ${won ? '' : '<p>Tipp: Starke Zombies nach vorne, Schützen dahinter. Halt immer eine Karte zurück, falls dein Feld leer wird.</p>'}
+        ${fallenNote(fallen)}
         <div class="choices">
           <button class="button big" type="button" data-map>Zur Karte</button>
           <button class="button" type="button" data-again>Nochmal</button>

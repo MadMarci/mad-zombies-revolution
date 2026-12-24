@@ -107,4 +107,4 @@ test('jedes Level ist auf dem kürzesten Weg gewinnbar, und jede Zeit ist zu sch
     expect(level.blood, level.name).toBeLessThan(level.iron);
     expect(Math.min(...times), level.name).toBeLessThan(level.blood);
   }
-});
+}, 60_000); // rechnet hunderte Kämpfe durch

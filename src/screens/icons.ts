@@ -1,3 +1,4 @@
+import type { BuildingId } from '../game/buildings';
 import type { RegionId } from '../game/levels';
 import type { Coffin } from '../game/rewards';
 
@@ -53,6 +54,19 @@ export const regionIcons: Record<RegionId, string> = {
 };
 
 /** Zeichen auf den großen Knöpfen. */
+/** Stufe als kleine Totenköpfe, gefüllt = erreicht. */
+export const pips = (stage: number): string =>
+  `<span class="pips" role="img" aria-label="Stufe ${stage}">${[1, 2, 3].map((i) => `<svg viewBox="0 0 16 16" class="${i <= stage ? 'on' : ''}" aria-hidden="true"><path d="M2.5 7a5.5 5 0 0 1 11 0c0 2-1 3-2.2 3.6V14H4.700v-3.400C3.5 10 2.5 9 2.5 7z" stroke="${INK}" stroke-width="1.4"/><circle cx="5.9" cy="7.3" r="1.4" fill="${INK}"/><circle cx="10.1" cy="7.3" r="1.4" fill="${INK}"/></svg>`).join('')}</span>`;
+
+const frame = `stroke="${INK}" stroke-width="2.2"`;
+export const buildingIcons: Record<Exclude<BuildingId, 'gruft'>, string> = {
+  grube: sign(`<ellipse cx="20" cy="29" rx="16" ry="7" fill="#5d4a38" ${frame}/><ellipse cx="20" cy="28" rx="11" ry="4" fill="#8fce35"/><path d="M11 20c0-7 6-11 12-9s8 7 5 11-15 5-17-2z" fill="#a8434f" ${frame}/><path d="M27 13l5-5" stroke="${INK}" stroke-width="6"/><path d="M27 13l5-5" stroke="#efe3c2" stroke-width="3"/>`),
+  krieger: sign(`<g ${frame}><path d="M8 33L27 14l3 3L11 36z" fill="#a5713c"/><path d="M25 6l9 9c0 6-5 8-9 6l-6-6c-2-4 0-9 6-9z" fill="#cfdde2"/><path d="M32 33L13 14l-3 3 19 19z" fill="#a5713c"/><path d="M15 6l-9 9c0 6 5 8 9 6l6-6c2-4 0-9-6-9z" fill="#cfdde2"/></g>`),
+  tank: sign(`<path d="M20 4l14 5v10c0 9-6 14-14 18C12 33 6 28 6 19V9z" fill="#7d8a96" ${frame}/><path d="M20 9v23M11 17h18" stroke="#3f505e" stroke-width="3.5"/>`),
+  gift: sign(`<path d="M15 5h10v9l8 15c2 4-1 7-4 7H11c-3 0-6-3-4-7l8-15z" fill="#d9e8df" ${frame}/><path d="M12 23h16l4 7c1 2-1 4-3 4H11c-2 0-4-2-3-4z" fill="#8fce35"/><circle cx="17" cy="28" r="2" fill="#e6ffb0"/><circle cx="23" cy="26" r="1.5" fill="#e6ffb0"/>`),
+  spezial: sign(`<circle cx="18" cy="24" r="12" fill="#43345c" ${frame}/><path d="M25 14l4-5c2-2 5 0 5 3" fill="none" stroke="${INK}" stroke-width="5"/><path d="M25 14l4-5c2-2 5 0 5 3" fill="none" stroke="#b8a678" stroke-width="2"/><circle cx="34" cy="13" r="3" fill="#ffb03a"/><path d="M11 21a7 7 0 0 1 6-5" fill="none" stroke="#b58ae0" stroke-width="2.5"/>`),
+};
+
 export const menuIcons = {
   /** Gekreuzter Spaten und Knochen. */
   fight: sign(`<g stroke="${INK}" stroke-width="2.2"><path d="M8 30L27 11l3 3L11 33z" fill="#a5713c"/><path d="M25 5l10 10c-1 5-5 7-9 6l-7-7c-1-4 1-8 6-9z" fill="#cfdde2"/><path d="M12 9l19 19c3-2 6 1 4 3 1 3-2 5-4 3-2 2-5-1-3-4L9 12c-3 2-6-1-4-3-1-3 2-5 4-4 2-2 5 1 3 4z" fill="#f7ecd0"/></g>`),
