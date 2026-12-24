@@ -1,4 +1,5 @@
 import {
+  BackSide,
   ConeGeometry,
   DoubleSide,
   Group,
@@ -24,9 +25,28 @@ export class Effects {
   /** Alles liegt hier drin, damit ein abgebrochener Kampf keine Reste lässt. */
   readonly group = new Group();
 
+  /**
+   * Das Licht der Explosionen bleibt immer in der Szene. Käme es erst beim Knall dazu, müsste
+   * die Grafikkarte dafür jedes Material neu einrichten, und das Bild stünde kurz still.
+   */
+  private readonly blastLight = new PointLight(0xff9a40, 0, 16, 1.2);
+
   constructor(private readonly stage: Stage, scene: Scene) {
-    scene.add(this.group);
+    scene.add(this.group, this.blastLight);
   }
+
+  /** Je ein Stück von allem, was Effekte benutzen, zum Vorbereiten mit `stage.prepare`. */
+  readonly samples: Object3D[] = [
+    glowSprite(0xffffff, 1),
+    new Sprite(new SpriteMaterial({ map: starTexture(), depthWrite: false, depthTest: false, rotation: 1 })),
+    new Sprite(new SpriteMaterial({ map: clawTexture(), depthWrite: false, depthTest: false, rotation: 1 })),
+    new Mesh(square, flat(0xffffff)),
+    new Mesh(square, new MeshBasicMaterial({ map: splatTexture(), transparent: true, depthWrite: false })),
+    new Mesh(square, new MeshBasicMaterial({ map: lavaTexture(), transparent: true, depthWrite: false })),
+    new Mesh(sphere, new MeshBasicMaterial()),
+    new Mesh(sphere, new MeshBasicMaterial({ side: BackSide })),
+    ...[halfArc, fullArc, bladeShape, waveRing].map((shape) => new Mesh(shape, flat(0xffffff))),
+  ];
 
   /** Funken oder Dreckspritzer. */
   burst(at: Vector3, color: number, count = 10, power = 1): void {
@@ -137,7 +157,7 @@ export class Effects {
   async glob(from: Vector3, to: Vector3, color: number, size: number, arc: number, ms: number): Promise<void> {
     const blob = new Group();
     const core = new Mesh(sphere, new MeshBasicMaterial({ color }));
-    const ink = new Mesh(sphere, new MeshBasicMaterial({ color: 0x0f1a08, side: 1 }));
+    const ink = new Mesh(sphere, new MeshBasicMaterial({ color: 0x0f1a08, side: BackSide }));
     ink.scale.setScalar(1.25);
     const shine = glowSprite(color, 0.7);
     shine.scale.setScalar(5);
@@ -208,18 +228,16 @@ export class Effects {
 
   async explode(at: Vector3, radius: number): Promise<void> {
     const flash = glowSprite(0xffa040, 1);
-    const light = new PointLight(0xff9a40, 0, 16, 1.2);
-    const blast = new Group();
+    const light = this.blastLight;
     flash.position.copy(at);
     light.position.copy(at).setY(2);
-    blast.add(flash, light);
     this.pow(at, 0xffc23a, radius * 1.5);
     this.burst(at, 0xff8a30, 26, 2.4);
     this.burst(at, 0xffe08a, 12, 1.5);
     this.shockwave(at, 0xff9a3a, radius, 380);
     this.puddle(at, 0x120c0a, radius * 1.5, 5000, 0.8);
     this.stage.rumble(0.35);
-    await this.play(blast, 420, (t) => {
+    await this.play(flash, 420, (t) => {
       flash.scale.setScalar(1 + t * 6);
       flash.material.opacity = (1 - t) ** 1.5;
       light.intensity = 90 * (1 - t);
@@ -228,6 +246,7 @@ export class Effects {
 
   clear(): void {
     for (const child of [...this.group.children]) this.drop(child);
+    this.blastLight.intensity = 0;
   }
 
   private async play(object: Object3D, ms: number, step: (t: number) => void): Promise<void> {
@@ -239,7 +258,6 @@ export class Effects {
   private drop(object: Object3D): void {
     object.removeFromParent();
     object.traverse((o) => {
-      if (o instanceof PointLight) o.dispose();
       if (o instanceof Mesh || o instanceof Sprite) o.material.dispose();
     });
   }
@@ -375,6 +393,11 @@ export class Marks {
     this.aura.material.color.set(aura.color);
     this.aura.scale.setScalar(aura.radius * this.field);
     this.aura.material.opacity = aura.opacity * (1 + Math.sin(time * 9) * 0.55);
+  }
+
+  /** Alles sichtbar machen, zum Vorbereiten mit `stage.prepare`. */
+  showAll(): void {
+    for (const part of [this.stars, this.shield, this.aim, this.aura]) part.visible = true;
   }
 
   dispose(): void {

@@ -1,9 +1,11 @@
 import {
   ACESFilmicToneMapping,
+  Group,
   PCFShadowMap,
   PerspectiveCamera,
   Vector3,
   WebGLRenderer,
+  type Object3D,
   type Scene,
 } from 'three';
 import { Sharpness } from './sharpness';
@@ -20,6 +22,9 @@ export interface Place {
 }
 
 const FOV = 30;
+/** Schatten müssen nicht öfter neu gezeichnet werden als 60-mal je Sekunde, auf langsamen Geräten noch seltener. */
+const SHADOW_SECONDS = 0.015;
+const SHADOW_SECONDS_SLOW = 0.045;
 
 /**
  * Der eine Renderer des Spiels. Alles Bewegte läuft über seine Uhr:
@@ -35,6 +40,7 @@ export class Stage {
   private time = 0;
   private last = 0;
   private shake = 0;
+  private shadowAge = 0;
   /** Vom Bild verdeckte Pixel oben und unten, z. B. durch die Kartenhand. */
   private insets = { top: 0, bottom: 0 };
   /** 1 = nah dran, größer = Kamera weiter weg. */
@@ -48,6 +54,7 @@ export class Stage {
     this.renderer.toneMappingExposure = 1.25;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
     window.addEventListener('resize', () => this.resize());
     this.resize();
     this.renderer.setAnimationLoop((now) => this.frame(now));
@@ -61,7 +68,27 @@ export class Stage {
     this.distance = 1;
     this.shake = 0;
     this.sharpness.restart();
+    this.renderer.shadowMap.needsUpdate = true;
     this.setInsets(0, 0);
+  }
+
+  /**
+   * Zeichnet diese Dinge einmal unbemerkt in der aktuellen Kulisse. Danach sind ihre Texturen und
+   * Programme auf der Grafikkarte, und ihr erster echter Auftritt ruckelt nicht. Das hält, solange
+   * ihre Materialien nicht mit `dispose` weggeräumt werden.
+   */
+  prepare(objects: Object3D[]): void {
+    if (!this.place) return;
+    const group = new Group();
+    group.add(...objects);
+    group.traverse((o) => void (o.frustumCulled = false));
+    this.place.scene.add(group);
+    this.renderer.shadowMap.needsUpdate = true;
+    this.renderer.render(this.place.scene, this.camera);
+    this.place.scene.remove(group);
+    // Das nächste Bild kommt vor der Anzeige und übermalt dieses.
+    this.renderer.shadowMap.needsUpdate = true;
+    this.sharpness.restart();
   }
 
   /** Hält den wichtigen Bildteil zwischen Leisten frei, auf jeder Bildschirmgröße. */
@@ -146,6 +173,11 @@ export class Stage {
       this.camera.position.y += Math.sin(this.time * 93) * this.shake;
       this.shake *= Math.exp(-7 * dt);
       if (this.shake <= 0.002) this.aim();
+    }
+    this.shadowAge += real;
+    if (this.shadowAge >= (this.sharpness.strained ? SHADOW_SECONDS_SLOW : SHADOW_SECONDS)) {
+      this.shadowAge = 0;
+      this.renderer.shadowMap.needsUpdate = true;
     }
     this.renderer.render(this.place.scene, this.camera);
   }
