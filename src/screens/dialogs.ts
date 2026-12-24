@@ -85,6 +85,7 @@ export function openDeck(game: Game, changed: () => void): void {
       }
       Object.assign(game.save, newSave());
       game.level = 0;
+      game.view = null;
       storeSave(game.storage, game.save);
       changed();
       render();
