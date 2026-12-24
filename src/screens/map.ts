@@ -60,7 +60,7 @@ export function mapScreen(game: Game, go: (name: ScreenName) => void): Node {
   function spotFace(place: Spot): string {
     const { level } = place;
     const circle = (look: string, icon: string, state: string) =>
-      `<i class="circle ${look}">${icon}${level?.region ? `<em>${level.number}</em>` : ''}</i><b>${place.name}</b><small>${state}</small>`;
+      `<i class="circle ${look}">${icon}${level?.region && !level.side ? `<em>${level.number}</em>` : ''}</i><b>${place.name}</b><small>${state}</small>`;
     const open = isOpen(save, place);
     if (place.region) {
       const { id } = place.region;
@@ -71,9 +71,9 @@ export function mapScreen(game: Game, go: (name: ScreenName) => void): Node {
     }
     if (place.kind === 'soon') return circle('closed', `<strong>${place.name.replace(/\D/g, '')}</strong>`, 'Kommt bald');
     if (place.kind === 'next') return circle('next', spotIcons.next, open ? 'Weg frei' : 'Gesperrt');
-    if (!level) return circle(place.kind, spotIcons[place.kind === 'boss' ? 'crown' : 'side'], 'Kommt bald');
+    if (!level) return circle(place.kind, spotIcons.crown, 'Kommt bald');
     if (!open) return circle('closed', spotIcons.lock, 'Gesperrt');
-    if (!isCleared(save, level.id)) return circle('open', spotIcons.skull, 'Neu');
+    if (!isCleared(save, level.id)) return level.side ? circle('open side', spotIcons.side, 'Nebenquest') : circle('open', spotIcons.skull, 'Neu');
     const best = save.records[level.id];
     if (!best) return circle('done', spotIcons.done, 'Geschafft');
     const coffin = coffinFor(level, best);
