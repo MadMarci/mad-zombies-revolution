@@ -141,7 +141,7 @@ export class ModelFigure implements Figure {
     this.inner.scale.setScalar(1 + this.puff * 0.2);
     for (const material of this.materials) {
       const glow = material.userData.glow;
-      material.emissive.setRGB(glow.r + this.flash, glow.g + this.flash * 0.4, glow.b + this.flash * 0.25);
+      material.emissive.setRGB(glow.r + this.flash * 0.4, glow.g + this.flash * 0.14, glow.b + this.flash * 0.08);
     }
   }
 
