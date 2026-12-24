@@ -40,13 +40,13 @@ export interface Figure {
 
 /** Abweichungen fertiger Modelle: `size` = Größe im Spiel, `stride` = Tempo, zu dem walk in Originalgröße passt. */
 const BUILD: Partial<Record<FigureId, { size: number; stride: number }>> = {
-  siffer: { size: 1.05, stride: 0.61 },
-  schlurfer: { size: 1, stride: 0.56 },
-  grabenbrecher: { size: 1.12, stride: 0.98 },
-  schlammwanst: { size: 1.15, stride: 0.36 },
+  siffer: { size: 1.05, stride: 0.93 },
+  schlurfer: { size: 1, stride: 0.99 },
+  grabenbrecher: { size: 1.12, stride: 1 },
+  schlammwanst: { size: 1.15, stride: 0.62 },
   knochenschuetze: { size: 1.08, stride: 0.75 },
   rohrkriecher: { size: 1, stride: 1.26 },
-  blindgaenger: { size: 1, stride: 0.83 },
+  blindgaenger: { size: 1, stride: 1.44 },
   schlot: { size: 1.4, stride: 0.7 },
 };
 export const sizeOf = (id: FigureId): number => (modelOf(id) && BUILD[id]?.size) || 0.86;
