@@ -157,7 +157,9 @@ button:focus-visible {
 }
 
 .face.unknown {
-  filter: brightness(0) opacity(0.6);
+  border-color: transparent;
+  background: none;
+  filter: brightness(0) drop-shadow(0 0 1px #a48fc4) drop-shadow(0 0 2px #6b5788);
 }
 
 .fatal {
@@ -216,59 +218,130 @@ h1 span:last-child {
   left: max(0.75rem, env(safe-area-inset-left));
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding-right: 1rem;
-  border: 3px solid #0d070f;
-  border-radius: 0.8rem;
-  background: #1c1424d9;
-  box-shadow: inset 0 0 0 2px #5a4468;
-}
-
-.status span {
-  display: block;
-  font-size: 0.9375rem;
-}
-
-.sign {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2.75rem;
-  padding: 0.5rem 1.1rem 0.6rem 0.8rem;
-  border: 0 solid transparent;
-  border-image: url('./ui/plank-wood.svg') 26 34 fill / 1rem 1.3rem stretch;
+  gap: 0.4rem;
+  padding: 0;
   background: none;
-  line-height: 1.2;
-  text-align: left;
   text-shadow: var(--inked);
 }
 
-.sign svg {
-  width: 2.25rem;
-  height: 2.25rem;
-  flex: none;
+/* Klickfläche über einem Haus, unsichtbar. Daneben steht, was gerade wichtig ist. */
+.place {
+  position: absolute;
+  padding: 0;
+  background: none;
 }
 
-.sign b {
-  display: block;
-  font: 400 1.375rem/1.1 var(--title-font);
+.tag {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: end;
+  pointer-events: none;
+  text-shadow: var(--inked);
+}
+
+.tag b {
+  margin-bottom: -1.25rem;
+  padding: 0.1rem 0.7rem 0.2rem;
+  border-radius: 0.5rem;
+  background: #1c1424d9;
   color: var(--slime);
+  font: 400 1.375rem/1.1 var(--title-font);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.12s;
 }
 
-.sign small {
-  display: block;
-  font-size: 0.875rem;
-  font-weight: 600;
+.place:is(:hover, :focus-visible) + .tag {
+  z-index: 1;
 }
 
-.sign:hover {
-  filter: brightness(1.25);
+.place:is(:hover, :focus-visible) + .tag b,
+[data-place='gate'] + .tag b {
+  opacity: 1;
 }
 
-.home footer,
+.place.closed + .tag b {
+  color: #cbbfae;
+}
+
+.tag small {
+  position: absolute;
+  bottom: 32%;
+  padding: 0 0.6rem;
+  border: 2px solid #0d070f;
+  border-radius: 1rem;
+  background: #4f7f1c;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.tag small:empty {
+  display: none;
+}
+
+/* Ohne Maus gibt es kein Drüberfahren: Der Name steht klein dauerhaft da. */
+@media (hover: none) {
+  .tag b {
+    background: none;
+    font-size: 1rem;
+    opacity: 1;
+  }
+}
+
+/* Runder Knopf nur mit Zeichen. */
+.icon-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border-radius: 50%;
+  background: #1c1424b0;
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.icon-button svg {
+  width: 2.1rem;
+  height: 2.1rem;
+}
+
+.icon-button:hover {
+  background: #4a3a5c;
+}
+
+.deck-button {
+  position: absolute;
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  left: max(0.75rem, env(safe-area-inset-left));
+  width: 4.5rem;
+  height: 4.5rem;
+  background: none;
+  transition: transform 0.12s;
+}
+
+.deck-button svg {
+  width: 4.25rem;
+  height: 4.25rem;
+  filter: drop-shadow(0 4px 6px #000a);
+}
+
+.deck-button:hover {
+  background: none;
+  transform: translateY(-4px) rotate(-3deg);
+}
+
+.stat {
+  width: 1.15em;
+  height: 1.15em;
+  margin-right: 0.2em;
+  vertical-align: -0.2em;
+}
+
 .battle footer {
   position: absolute;
   inset: auto 0 0;
@@ -277,36 +350,6 @@ h1 span:last-child {
   justify-content: center;
   gap: 0.75rem;
   padding: 0.5rem max(0.75rem, env(safe-area-inset-right)) max(0.6rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
-}
-
-.home footer {
-  align-items: center;
-  justify-content: space-between;
-  pointer-events: none;
-}
-
-.home footer > * {
-  pointer-events: auto;
-}
-
-/* Zwei Reihen, damit auch eine volle Sammlung zwischen die Knöpfe passt. */
-.herd {
-  display: grid;
-  grid-template-rows: repeat(2, auto);
-  grid-auto-flow: column;
-  gap: 0.25rem;
-  padding: 0.35rem;
-  border: 3px solid #0d070f;
-  border-radius: 0.9rem;
-  background: #1c1424d9;
-  box-shadow: inset 0 0 0 2px #5a4468;
-}
-
-.herd .face {
-  display: block;
-  width: clamp(1.75rem, 3.6vw, 2.75rem);
-  height: clamp(1.75rem, 3.6vw, 2.75rem);
-  border-radius: 0.5rem;
 }
 
 /* --- Kampf --- */
@@ -583,30 +626,12 @@ h1 span:last-child {
   display: none;
 }
 
-.help {
-  position: absolute;
-  top: max(0.75rem, env(safe-area-inset-top));
-  right: max(0.75rem, env(safe-area-inset-right));
-}
-
-.sign.closed {
-  filter: grayscale(0.7) brightness(0.75);
-}
-
-.sign.closed b {
-  color: #cbbfae;
-}
-
-.sign.busy small {
-  color: #c9ff7d;
-}
-
 /* Pfeil nach oben: Hier kannst du gerade etwas aufwerten. */
-.sign.offer::after {
+.place.offer + .tag::after {
   content: '';
   position: absolute;
-  top: -0.5rem;
-  right: -0.1rem;
+  top: 0.25rem;
+  left: calc(50% - 0.85rem);
   width: 1.7rem;
   height: 1.7rem;
   background: var(--slime);
@@ -620,8 +645,7 @@ h1 span:last-child {
 
 .harvest {
   position: absolute;
-  top: 0;
-  left: 0;
+  transform: translate(-50%, -80%);
   display: flex;
   align-items: center;
   gap: 0.3rem;
@@ -708,13 +732,6 @@ h1 span:last-child {
   border: 2px solid #0a0806;
   border-radius: 0.8rem;
   background: #3a3027;
-}
-
-.trainee.locked {
-  flex-direction: row;
-  align-items: center;
-  background: #211d19;
-  color: #b3a88f;
 }
 
 .trainee h3 {
@@ -963,13 +980,24 @@ dialog::backdrop {
 .unit-tile {
   position: relative;
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 0.4rem;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  height: 100%;
   padding: 0.5rem;
   border: 2px solid #0a0806;
   border-radius: 0.8rem;
   background: #3a3027;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.unit-tile:hover:not(:disabled) {
+  filter: brightness(1.2);
+}
+
+.unit-tile:disabled {
+  cursor: default;
 }
 
 .unit-tile.used {
@@ -980,53 +1008,98 @@ dialog::backdrop {
   box-shadow: inset 0 0 0 2px var(--slime);
 }
 
-.unit-tile.offer .state {
-  color: var(--slime);
-  font-weight: 700;
+.unit-tile span {
+  flex: 1;
+  min-width: 0;
 }
 
-.unit-tile.locked {
-  background: #211d19;
-  color: #b3a88f;
+.unit-tile .pips {
+  display: flex;
 }
 
-.unit-tile .meter {
-  flex: none;
+.unit-tile :is(b, small) {
+  display: block;
 }
 
 .unit-tile small {
   font-size: 0.8125rem;
 }
 
+.unit-tile strong {
+  font-size: 1.375rem;
+}
+
+.unit-tile strong small {
+  display: inline;
+  opacity: 0.6;
+}
+
 .unit-tile .away {
   color: var(--ember);
 }
 
-.about {
+.unit-tile .meter {
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+}
+
+.unit-tile.offer .state {
+  color: var(--slime);
+  font-weight: 700;
+}
+
+.missing {
   display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.75rem;
+}
+
+.missing .face {
+  display: block;
+  width: 3rem;
+  height: 3rem;
+}
+
+summary {
+  min-height: 2.75rem;
+  margin-top: 0.5rem;
+  color: var(--slime);
+  font: 400 1.375rem/2.75rem var(--title-font);
+  cursor: pointer;
+}
+
+.effect {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.6rem;
-  width: 100%;
+  gap: 0.4rem;
+  font-size: 1.125rem;
+}
+
+.better {
+  color: var(--slime);
+}
+
+.rare {
+  color: #c58aff;
+}
+
+.lineup button {
+  position: relative;
   padding: 0;
   background: none;
-  line-height: 1.2;
-  text-align: left;
 }
 
-button.about:hover {
-  filter: brightness(1.2);
-}
-
-.about b,
-.about small {
-  display: block;
-}
-
-.amount {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 2.75rem;
+.lineup i {
+  position: absolute;
+  top: -0.3rem;
+  right: -0.3rem;
+  width: 1.2rem;
+  border: 2px solid #0a0806;
+  border-radius: 50%;
+  background: var(--blood);
+  font: 800 0.875rem/1rem system-ui, sans-serif;
 }
 
 .go {
@@ -1034,10 +1107,6 @@ button.about:hover {
   align-items: center;
   gap: 0.75rem;
   margin-top: 0.75rem;
-}
-
-.go label {
-  white-space: nowrap;
 }
 
 .go .wide {
@@ -1624,58 +1693,44 @@ button.about:hover {
   .circle.open,
   .coffin .coffin-icon,
   .loot-list .find,
-  .sign.offer::after {
+  .place.offer + .tag::after {
     animation: none;
   }
 }
 
 /* Handy im Querformat: gleiche Anordnung, nur enger. */
 @media (max-height: 30rem) {
-  .battle .button,
-  .home .button.big {
+  .battle .button {
     padding-inline: 0.7rem;
     font-size: 0.875rem;
   }
 
-  .battle .button.big,
-  .home .button.big {
+  .battle .button.big {
     min-height: 3rem;
     font-size: 1.125rem;
   }
 
-  .sign b {
-    font-size: 1.125rem;
-  }
-
-  .sign {
-    padding: 0.3rem 0.8rem 0.4rem 0.5rem;
-  }
-
-  .sign svg {
-    width: 1.6rem;
-    height: 1.6rem;
-  }
-
-  .sign small {
-    font-size: 0.75rem;
-  }
-
-  .home .sign b {
+  .tag b {
     font-size: 1rem;
   }
 
-  [data-sign='gate'] small {
-    display: none;
+  .tag small {
+    font-size: 0.8125rem;
+  }
+
+  .place.offer + .tag::after {
+    width: 1.2rem;
+    height: 1.2rem;
+  }
+
+  .deck-button,
+  .deck-button svg {
+    width: 3.25rem;
+    height: 3.25rem;
   }
 
   .harvest {
     font-size: 0.9375rem;
-  }
-
-  /* Die Reihe der Köpfe würde die vorderen Kasernen verdecken, sie stehen ja auch in der Gruft. */
-  .herd,
-  .status p:first-of-type span {
-    display: none;
   }
 
   .status .face {

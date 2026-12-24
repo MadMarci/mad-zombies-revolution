@@ -16,11 +16,11 @@ import { maxCopies } from '../game/deck';
 import { LEVELS } from '../game/levels';
 import { clock } from '../game/rewards';
 import { storeSave } from '../game/save';
-import { copiesFor, GROWTH_PER_STAGE, isTrainable, MAX_STAGE, PATHS, powerOf, type PathId } from '../game/upgrades';
+import { copiesFor, isTrainable, MAX_STAGE, PATHS, powerOf, type PathId } from '../game/upgrades';
 import { UNITS, type UnitId } from '../game/units';
 import type { Game } from '../main';
 import { face, openDialog } from './dialogs';
-import { pips } from './icons';
+import { pips, statIcons } from './icons';
 
 /** Restzeit als "9:59", aufgerundet, damit nie 0:00 dasteht. */
 export const countdown = (until: number, now: number): string => clock(Math.ceil(Math.max(0, until - now) / 1000));
@@ -86,26 +86,37 @@ export function liveBody(game: Game, dialog: HTMLDialogElement, { view, act, sta
 
 /** Alles über einen Zombie, samt Aufwerten. */
 export function openUnit(game: Game, id: UnitId, changed: () => void): void {
-  const { name, role, text, special, cooldown, hp, damage } = UNITS[id];
+  const { name, role, text, special, hp, damage } = UNITS[id];
   const dialog = openDialog(name, '');
   liveBody(game, dialog, {
     view: (now, sure) => `
       <p><b>${role}.</b> ${text}</p>
       ${special ? `<p><b>${special.name}:</b> ${special.text}</p>` : ''}
-      <p class="hint">${isTrainable(id) ? '' : `${hp} Leben, ${damage.toLocaleString('de')} Schaden, `}${cooldown} Sekunden Nachschub</p>
-      ${isTrainable(id) ? `<ul class="trainees">${trainee(game, id, now, sure === id)}</ul>` : '<p class="hint">Schlurfer gibt es unbegrenzt. Sie füllen jeden freien Platz und haben keine Stufen.</p>'}`,
+      ${isTrainable(id) ? trainees(game, [id], now, sure) : `<p class="stats">${statIcons.hp}${hp} ${statIcons.damage}${damage.toLocaleString('de')}</p>`}`,
     changed,
   });
 }
 
+const placeOf = (unit: UnitId): string => UNITS[unit].sidequest ?? LEVELS.find((level) => level.reward === unit)?.name ?? 'Kommt später';
+
+/** Umrisse der Zombies, die noch fehlen. Der Fundort steht als Hinweis dran. */
+export const missingFaces = (game: Game, units: UnitId[]): string => {
+  const missing = units.filter((unit) => !game.save.collection.includes(unit));
+  if (!missing.length) return '';
+  return `<ul class="missing" aria-label="Noch nicht gefunden">${missing.map((unit) => `<li title="Fundort: ${placeOf(unit)}">${face(game, unit, false)}</li>`).join('')}</ul>`;
+};
+
+/** Alle Zombies einer Kaserne: erst die Karten der gefundenen, darunter die Umrisse der fehlenden. */
+export const trainees = (game: Game, units: UnitId[], now: number, sure: string | null): string =>
+  `<ul class="trainees">${units
+    .filter((unit) => game.save.collection.includes(unit))
+    .map((unit) => trainee(game, unit, now, sure === unit))
+    .join('')}</ul>${missingFaces(game, units)}`;
+
 /** Karte eines Zombies mit Nachzucht, Exemplaren und Wegen. Die Klicks darauf versteht `liveBody`. */
-export function trainee(game: Game, unit: UnitId, now: number, sure: boolean): string {
+function trainee(game: Game, unit: UnitId, now: number, sure: boolean): string {
   const { save } = game;
   if (!isTrainable(unit)) return '';
-  if (!save.collection.includes(unit)) {
-    const level = LEVELS.find((l) => l.reward === unit);
-    return `<li class="trainee locked">${face(game, unit, false)}<div><b>Unbekannt</b><p>Wartet hier: ${UNITS[unit].sidequest ?? level?.name}.</p></div></li>`;
-  }
   const { data } = powerOf(unit, save.upgrades[unit]);
   const stage = unitStage(save, unit);
   const times = growing(save, unit, now);
@@ -117,22 +128,22 @@ export function trainee(game: Game, unit: UnitId, now: number, sure: boolean): s
   return `<li class="trainee">
     <div class="who">${face(game, unit)}
       <div><h3>${UNITS[unit].name} ${pips(stage)}</h3>
-        <p class="stats">${data.hp} Leben, ${data.damage.toLocaleString('de')} Schaden${chosen ? `, Weg: ${paths[chosen].name}` : ''}</p>
+        <p class="stats">${statIcons.hp}${data.hp} ${statIcons.damage}${data.damage.toLocaleString('de')}</p>
         <p class="crew">${Array.from({ length: maxCopies(unit) }, (_, i) => `<i class="${i < readyCount(save, unit, now) ? 'ready' : ''}"></i>`).join('')}
-          ${times.length ? `<span>${times.length} ${times.length === 1 ? 'wächst' : 'wachsen'} nach, der nächste in <b data-until="${times[0]}">${countdown(times[0], now)}</b></span> <button class="link" type="button" data-hurry="${barracksOf(unit)}">Sofort fertig (Testhilfe)</button>` : '<span>Alle bereit</span>'}</p>
+          ${times.length ? `<span>${statIcons.time}<b data-until="${times[0]}">${countdown(times[0], now)}</b></span> <button class="link" type="button" data-hurry="${barracksOf(unit)}">Sofort (Test)</button>` : ''}</p>
       </div>
     </div>
     ${
       next
-        ? `<div class="cost">${meter(own, copiesFor(unit, next), `${own} von ${copiesFor(unit, next)} Exemplaren`)}
+        ? `<div class="cost">${meter(own, copiesFor(unit, next), `${own} / ${copiesFor(unit, next)}`)}
             <small>${
               obstacle?.need === 'barracks'
-                ? `Für Stufe ${next} muss in der Basis erst „${BUILDINGS[barracksOf(unit)!].name}“ auf Stufe ${next}.`
+                ? `Erst ${BUILDINGS[barracksOf(unit)!].name} auf Stufe ${next}`
                 : obstacle?.need === 'copies'
-                  ? `Für Stufe ${next} fehlen noch ${obstacle.missing}. ${UNITS[unit].sidequest ? `Sie liegen in den Särgen der Nebenquest „${UNITS[unit].sidequest}“.` : 'Sie liegen in den Särgen.'}`
-                  : stage === 1
-                    ? `Bereit für Stufe ${next}! Wähl einen Weg, dazu gibt es ${GROWTH_PER_STAGE * 100} % mehr Leben und Schaden.`
-                    : `Bereit für Stufe ${next}! Dazu gibt es nochmal mehr Leben und Schaden.`
+                  ? `Noch ${obstacle.missing} aus ${UNITS[unit].sidequest ? `der Nebenquest „${UNITS[unit].sidequest}“` : 'Särgen'}`
+                  : chosen
+                    ? 'Bereit!'
+                    : 'Wähl einen Weg!'
             }</small></div>`
         : ''
     }
@@ -146,7 +157,7 @@ export function trainee(game: Game, unit: UnitId, now: number, sure: boolean): s
           <button class="path" type="button" data-train="${unit}:${path}" ${obstacle ? 'disabled' : ''}><b>${chosen ? `Stufe ${next}` : name}</b><span>${stages[next].text}</span></button>`;
       })
       .join('')}</div>
-    ${stage > 1 ? `<button class="link" type="button" data-reset="${unit}">${sure ? 'Wirklich zurücksetzen? Nochmal klicken' : `Weg zurücksetzen: zurück auf Stufe 1, du bekommst nur ${refundOf(save, unit)} Exemplare wieder`}</button>` : ''}
+    ${stage > 1 ? `<button class="link" type="button" data-reset="${unit}">${sure ? `Zurück auf Stufe 1, nur ${refundOf(save, unit)} Exemplare zurück. Sicher?` : 'Weg zurücksetzen'}</button>` : ''}
   </li>`;
 }
 

@@ -13,6 +13,7 @@ import {
   Group,
   Matrix4,
   Mesh,
+  type Object3D,
   MeshBasicMaterial,
   MeshToonMaterial,
   NearestFilter,
@@ -117,6 +118,20 @@ export function limb(from: Vec, to: Vec, r: number, color: number, paint: Paint 
 }
 
 const outlineMaterial = new MeshBasicMaterial({ color: 0x07080a, side: BackSide });
+const litOutlineMaterial = new MeshBasicMaterial({ color: 0xa6ee3f, side: BackSide, fog: false });
+// Dicker als die Tuschelinie, damit man es sofort sieht.
+litOutlineMaterial.onBeforeCompile = (shader) => {
+  shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normal * 0.06;');
+};
+
+/** Lässt die Außenlinien aufleuchten, z. B. unter dem Mauszeiger. */
+export function lightOutline(object: Object3D, lit: boolean): void {
+  object.traverse((part) => {
+    if (part instanceof Mesh && (part.material === outlineMaterial || part.material === litOutlineMaterial)) {
+      part.material = lit ? litOutlineMaterial : outlineMaterial;
+    }
+  });
+}
 
 /** Fügt Formen zu einem Netz mit dunkler Außenlinie zusammen. Wenige Netze halten das Spiel schnell. */
 export function solid(shapes: BufferGeometry[], material: MeshToonMaterial, outline = 0.03): Group {

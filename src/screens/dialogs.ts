@@ -7,7 +7,7 @@ import { html } from './html';
 export function openDialog(title: string, body: string): HTMLDialogElement {
   const dialog = html(`
     <dialog class="panel" aria-label="${title}">
-      <header><h2>${title}</h2><button class="button close" type="button">Schließen</button></header>
+      <header><h2>${title}</h2><button class="icon-button close" type="button" aria-label="Schließen">✕</button></header>
       <div class="panel-body">${body}</div>
     </dialog>`) as HTMLDialogElement;
   dialog.querySelector('.close')!.addEventListener('click', () => dialog.close());
@@ -18,6 +18,14 @@ export function openDialog(title: string, body: string): HTMLDialogElement {
   document.querySelector('#app')!.append(dialog);
   dialog.showModal();
   return dialog;
+}
+
+/** Erster Klick fragt nach, erst der zweite gilt. */
+export function ask(button: HTMLElement, question: string): boolean {
+  if (button.dataset.sure) return true;
+  button.dataset.sure = 'ja';
+  button.textContent = question;
+  return false;
 }
 
 export const face = (game: Game, id: UnitId, known = true) =>
