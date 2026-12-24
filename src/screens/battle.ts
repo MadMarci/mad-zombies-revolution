@@ -3,7 +3,8 @@ import { Opponent, suggestCell } from '../game/battle/opponent';
 import { Battle, COLS, HAND_SIZE, ROWS, RULES, STEP, type Cell, type Fighter, type Side, type SimEvent } from '../game/battle/sim';
 import { buildArmy } from '../game/deck';
 import { LEVELS } from '../game/levels';
-import { recordWin, storeSave } from '../game/save';
+import { clock, coffinFor, recordWin } from '../game/rewards';
+import { storeSave } from '../game/save';
 import { UNITS, type UnitId } from '../game/units';
 import type { Game, ScreenName } from '../main';
 import { tileKey, toWorld, type TileLook } from '../world/battlefield';
@@ -11,6 +12,8 @@ import { Figure } from '../world/figures';
 import { turnTo } from '../world/scenery';
 import { openRules } from './dialogs';
 import { html } from './html';
+import { coffinIcon } from './icons';
+import { spoilsView } from './spoils';
 
 const FIGURE_SCALE = 0.86;
 const SHOTS: Partial<Record<UnitId, number>> = { siffer: 0xb8e63a, knochenschuetze: 0xffe0a0 };
@@ -50,6 +53,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
       <header>
         <button class="button" type="button" data-leave>Rückzug</button>
         <p class="count own" aria-label="Deine übrigen Zombies"></p>
+        <p class="clock" title="Kampfzeit und Grenze für diesen Sarg" hidden><i></i><b></b></p>
         <p class="message" role="status"></p>
         <p class="count enemy" aria-label="Übrige Zombies des Gegners"></p>
         <button class="button" type="button" data-speed aria-pressed="${fast}">Tempo x2</button>
@@ -177,7 +181,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
     if (card) select(Number(card.dataset.card));
   });
 
-  find('[data-leave]').addEventListener('click', leave);
+  find('[data-leave]').addEventListener('click', () => leave('map'));
   find('[data-rules]').addEventListener('click', openRules);
   find('[data-start]').addEventListener('click', () => battle.start());
   find('[data-auto]').addEventListener('click', () => {
@@ -198,10 +202,10 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
     (event.currentTarget as HTMLElement).setAttribute('aria-pressed', String(fast));
   });
 
-  function leave(): void {
+  function leave(to: ScreenName): void {
     for (const view of views.values()) view.figure.dispose();
     ghost?.figure.dispose();
-    go('base');
+    go(to);
   }
 
   // --- Bild für Bild ---
@@ -299,6 +303,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
     if (battle.phase === 'setup') {
       setText('[data-start]', `Kampf starten (${Math.ceil(RULES.setupSeconds - battle.time)})`);
     }
+    renderClock();
     const alarm = find('.alarm');
     alarm.hidden = battle.phase !== 'fight' || a.empty === 0;
     if (!alarm.hidden) {
@@ -316,6 +321,19 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
       paintTiles();
     }
     if (b.empty > 0 && battle.phase === 'fight') say('Das Feld des Gegners ist leer!');
+  }
+
+  /** Kampfzeit und der Sarg, den ein Sieg gerade noch bringt. */
+  function renderClock(): void {
+    const view = find('.clock');
+    view.hidden = battle.phase === 'setup';
+    if (view.hidden) return;
+    const coffin = coffinFor(level, battle.time);
+    if (view.dataset.coffin !== coffin) {
+      view.dataset.coffin = coffin;
+      find('.clock i').innerHTML = coffinIcon(coffin);
+    }
+    setText('.clock b', clock(battle.time) + (coffin === 'wood' ? '' : ` / ${clock(level[coffin])}`));
   }
 
   function setText(selector: string, text: string): void {
@@ -495,28 +513,36 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
 
   async function finish(winner: Side | 'draw'): Promise<void> {
     const won = winner === 'a';
-    const reward = won ? recordWin(save, game.level) : null;
-    if (won) storeSave(game.storage, save);
+    const first = !(level.id in save.records);
+    const spoils = won ? recordWin(save, game.level, battle.time) : null;
+    if (won) {
+      storeSave(game.storage, save);
+      if (first) game.justCleared = level.id;
+    }
     say('');
     await stage.wait(1100);
-    const next = won && game.level + 1 < LEVELS.length;
     const result = find('.result');
     result.innerHTML = `
       <div class="panel">
         <h2>${won ? 'Sieg!' : winner === 'draw' ? 'Unentschieden' : 'Überrannt!'}</h2>
-        ${reward ? `<img class="face" src="${world.portrait(reward)}" alt="" /><p><b>${UNITS[reward].name}</b> schließt sich dir an und steckt schon in deinem Deck.</p><p>${UNITS[reward].text}</p>` : ''}
-        ${!won ? '<p>Tipp: Starke Zombies nach vorne, Schützen dahinter. Halt immer eine Karte zurück, falls dein Feld leer wird.</p>' : ''}
-        ${won && !next ? '<p>Du hast alle Level geschafft. Die ersten Bosse kommen als Nächstes.</p>' : ''}
-        <button class="button big" type="button" data-again>${next ? 'Nächstes Level' : 'Nochmal'}</button>
-        <button class="button" type="button" data-home>Zur Basis</button>
+        ${won ? '' : '<p>Tipp: Starke Zombies nach vorne, Schützen dahinter. Halt immer eine Karte zurück, falls dein Feld leer wird.</p>'}
+        <div class="choices">
+          <button class="button big" type="button" data-map>Zur Karte</button>
+          <button class="button" type="button" data-again>Nochmal</button>
+        </div>
       </div>`;
     result.hidden = false;
-    find('[data-home]').addEventListener('click', leave);
-    find('[data-again]').addEventListener('click', () => {
-      if (next) game.level += 1;
-      for (const view of views.values()) view.figure.dispose();
-      go('battle');
+    find('[data-map]').addEventListener('click', () => leave('map'));
+    find('[data-again]').addEventListener('click', () => leave('battle'));
+    if (!spoils) return find('[data-again]').focus();
+    const view = spoilsView(game, spoils);
+    const choices = find('.choices');
+    choices.hidden = true; // erst der Sarg
+    choices.before(view);
+    view.addEventListener('opened', () => {
+      choices.hidden = false;
+      find('[data-map]').focus({ preventScroll: true });
     });
-    find('[data-again]').focus();
+    view.querySelector<HTMLElement>('[data-open]')!.focus();
   }
 }

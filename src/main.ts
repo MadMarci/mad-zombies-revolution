@@ -1,13 +1,14 @@
 import '@fontsource/new-rocker/latin-400.css';
 import './style.css';
-import { LEVELS } from './game/levels';
-import { loadSave, type Save } from './game/save';
+import type { LevelId } from './game/levels';
+import { loadSave, nextLevel, type Save } from './game/save';
 import { baseScreen } from './screens/base';
 import { battleScreen } from './screens/battle';
+import { mapScreen } from './screens/map';
 import { createScreenManager } from './screens/screen-manager';
 import { World } from './world/world';
 
-export type ScreenName = 'base' | 'battle';
+export type ScreenName = 'base' | 'map' | 'battle';
 
 /** Was alle Ansichten teilen. */
 export interface Game {
@@ -16,6 +17,8 @@ export interface Game {
   storage: Storage;
   /** Gewähltes Level, Index in LEVELS. */
   level: number;
+  /** Gerade zum ersten Mal geschafft: Die Karte lässt von hier aus die neuen Wege wachsen. */
+  justCleared: LevelId | null;
   /** Titelbild schon weggeklickt? */
   entered: boolean;
 }
@@ -33,9 +36,10 @@ function createWorld(): World | null {
 const world = createWorld();
 if (world) {
   const save = loadSave(localStorage);
-  const game: Game = { world, save, storage: localStorage, level: Math.min(save.cleared, LEVELS.length - 1), entered: false };
+  const game: Game = { world, save, storage: localStorage, level: nextLevel(save), justCleared: null, entered: false };
   createScreenManager<ScreenName>(app, {
     base: (go) => baseScreen(game, go),
+    map: (go) => mapScreen(game, go),
     battle: (go) => battleScreen(game, go),
   }).go('base');
 } else {

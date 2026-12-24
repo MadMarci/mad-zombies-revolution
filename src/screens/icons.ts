@@ -1,0 +1,42 @@
+import type { Coffin } from '../game/rewards';
+
+/** Gezeichnete Symbole mit dunkler Kontur, passend zum Grusel-Comic. */
+const INK = '#0b0709';
+
+const LOOKS: Record<Coffin, { side: string; lid: string; light: string; trim: string }> = {
+  wood: { side: '#3f2815', lid: '#8a5a2e', light: '#b98144', trim: '#5e3b1d' },
+  iron: { side: '#27323d', lid: '#6b8294', light: '#a9c2d1', trim: '#3f505e' },
+  blood: { side: '#3c0711', lid: '#a81c2e', light: '#ee4a4f', trim: '#e2b04a' },
+};
+
+const SHAPE = 'M21 4h22l13 20-9 51H17L8 24z';
+
+export function coffinIcon(coffin: Coffin): string {
+  const { side, lid, light, trim } = LOOKS[coffin];
+  const detail = {
+    wood: `<path d="M27 9l-3 62M39 9l3 62" stroke="${trim}" stroke-width="2"/><path d="M14 31l36-3M17 60l30 2" stroke="${trim}" stroke-width="5"/><g fill="${INK}"><circle cx="19" cy="31" r="1.6"/><circle cx="45" cy="29" r="1.6"/><circle cx="21" cy="60" r="1.6"/><circle cx="43" cy="62" r="1.6"/></g>`,
+    iron: `<path d="M12 27h40M17 58h30" stroke="${trim}" stroke-width="7"/><g fill="${light}"><circle cx="18" cy="27" r="2"/><circle cx="32" cy="27" r="2"/><circle cx="46" cy="27" r="2"/><circle cx="22" cy="58" r="2"/><circle cx="42" cy="58" r="2"/></g><path d="M32 34v18M25 40h14" stroke="${INK}" stroke-width="8"/><path d="M32 34v18M25 40h14" stroke="${light}" stroke-width="4"/>`,
+    blood: `<path d="M24 9h16l10 16-7 45H21L14 25z" fill="none" stroke="${trim}" stroke-width="2.5"/><path d="M22 34a10 10 0 1 1 20 0c0 4-2 6-4 7v5H26v-5c-2-1-4-3-4-7z" fill="#f3e2c0" stroke="${INK}" stroke-width="2"/><circle cx="28" cy="35" r="2.8" fill="${INK}"/><circle cx="36" cy="35" r="2.8" fill="${INK}"/><path d="M30 42v4M34 42v4" stroke="${INK}" stroke-width="1.5"/><path d="M32 52v12M27 56h10" stroke="${trim}" stroke-width="3"/>`,
+  }[coffin];
+  return `<svg class="coffin-icon" viewBox="0 0 64 80" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="${SHAPE}" fill="${side}" stroke="${INK}" stroke-width="6"/>
+    <path d="M23 7h18l11 18-8 47H20l-8-47z" fill="${lid}"/>
+    <path d="M23 7h7L21 24l5 48h-6l-8-47z" fill="${light}" opacity=".55"/>
+    ${detail}</svg>`;
+}
+
+export const meatIcon = () => `<svg class="meat-icon" viewBox="0 0 48 40" aria-label="Gammelfleisch" role="img" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M31 25l8 7a4 4 0 1 1 1 5 4 4 0 1 1-6-1l-7-7z" fill="#efe3c2" stroke="${INK}" stroke-width="2.5"/>
+  <path d="M4 17C4 7 14 2 24 4s14 10 11 18-12 11-20 9S4 25 4 17z" fill="#a8434f" stroke="${INK}" stroke-width="3"/>
+  <path d="M9 15c1-5 7-8 13-7" fill="none" stroke="#e08a8a" stroke-width="3"/>
+  <path d="M20 18c3-4 10-3 10 1s-3 3-4 6-6 3-6 0-2-4 0-7z" fill="#8fce35" stroke="#3f6d12" stroke-width="1.5"/><circle cx="12" cy="23" r="2.4" fill="#8fce35"/></svg>`;
+
+const sign = (body: string) => `<svg viewBox="0 0 40 40" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+
+export const spotIcons = {
+  skull: sign(`<path d="M7 18a13 12 0 0 1 26 0c0 5-2 7-5 9v6H12v-6c-3-2-5-4-5-9z" fill="#f7ecd0" stroke="${INK}" stroke-width="2.5"/><ellipse cx="15" cy="19" rx="3.6" ry="4" fill="${INK}"/><ellipse cx="25" cy="19" rx="3.6" ry="4" fill="${INK}"/><path d="M20 23v3M17 29v4M23 29v4" stroke="${INK}" stroke-width="2"/>`),
+  lock: sign(`<path d="M13 19v-5a7 7 0 0 1 14 0v5" fill="none" stroke="#9c94ad" stroke-width="4"/><rect x="9" y="18" width="22" height="16" rx="3" fill="#9c94ad" stroke="${INK}" stroke-width="2"/><circle cx="20" cy="25" r="2.5" fill="${INK}"/><path d="M20 25v4" stroke="${INK}" stroke-width="2.5"/>`),
+  crown: sign(`<path d="M6 13l7 7 7-12 7 12 7-7-3 19H9z" fill="#e2b04a" stroke="${INK}" stroke-width="2.5"/><circle cx="20" cy="25" r="3" fill="#a81c2e" stroke="${INK}" stroke-width="1.5"/>`),
+  side: sign(`<path d="M13 15c0-10 15-9 14 0 0 6-7 5-7 11" fill="none" stroke="${INK}" stroke-width="8"/><path d="M13 15c0-10 15-9 14 0 0 6-7 5-7 11" fill="none" stroke="#e8c9ff" stroke-width="4.5"/><circle cx="20" cy="33" r="3.2" fill="#e8c9ff" stroke="${INK}" stroke-width="1.5"/>`),
+  done: sign(`<path d="M9 21l8 8 15-18" fill="none" stroke="${INK}" stroke-width="9"/><path d="M9 21l8 8 15-18" fill="none" stroke="#f3e9cf" stroke-width="5"/>`),
+};
