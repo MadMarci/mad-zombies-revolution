@@ -1,7 +1,7 @@
-import { countSpecialists, DECK_SIZE, MAX_COPIES, setCopies } from '../game/deck';
+import { countSpecialists, DECK_SIZE, MAX_COPIES, maxCopies, setCopies } from '../game/deck';
 import { LEVELS } from '../game/levels';
 import { HAND_SIZE, RULES } from '../game/battle/sim';
-import { newSave, storeSave } from '../game/save';
+import { addUnit, newSave, storeSave } from '../game/save';
 import { COMBOS, UNITS, type UnitId } from '../game/units';
 import type { Game } from '../main';
 import { html } from './html';
@@ -35,11 +35,14 @@ export function openDeck(game: Game, changed: () => void): void {
     const used = countSpecialists(deck);
     const ids = Object.keys(UNITS) as UnitId[];
     body.innerHTML = `
-      <p>${DECK_SIZE} Zombies ziehen mit in den Kampf, jede Sorte höchstens ${MAX_COPIES} Mal. Freie Plätze füllen Schlurfer auf.</p>
+      <p>${DECK_SIZE} Zombies ziehen mit in den Kampf, jede Sorte höchstens ${MAX_COPIES} Mal, Special-Zombies nur einmal. Die liegen dafür immer auf deiner Starthand. Freie Plätze füllen Schlurfer auf.</p>
       <ul class="cards">${ids
         .map((id) => {
           const unit = UNITS[id];
           if (!collection.includes(id)) {
+            if (unit.sidequest) {
+              return `<li class="card locked">${face(game, id, false)}<div><b>${unit.role}</b><p>Wartet in der Sidequest „${unit.sidequest}“. Die gibt es noch nicht, zum Ausprobieren kannst du ihn dir schon holen.</p><button class="button" type="button" data-try="${id}">Zum Testen freischalten</button></div></li>`;
+            }
             const level = LEVELS.find((l) => l.reward === id);
             return `<li class="card locked">${face(game, id, false)}<div><b>Unbekannt</b><p>Wartet hier: ${level?.name}. Mit Glück liegt er auch in einem Sarg.</p></div></li>`;
           }
@@ -54,7 +57,7 @@ export function openDeck(game: Game, changed: () => void): void {
             <div class="count">${
               id === 'schlurfer'
                 ? `<b>${count}×</b>`
-                : `<button class="button" type="button" data-change="${id}:1" aria-label="${unit.name} mehr" ${count >= MAX_COPIES || used >= DECK_SIZE ? 'disabled' : ''}>+</button>
+                : `<button class="button" type="button" data-change="${id}:1" aria-label="${unit.name} mehr" ${count >= maxCopies(id) || used >= DECK_SIZE ? 'disabled' : ''}>+</button>
                    <b>${count}×</b>
                    <button class="button" type="button" data-change="${id}:-1" aria-label="${unit.name} weniger" ${count ? '' : 'disabled'}>−</button>`
             }</div></li>`;
@@ -74,6 +77,14 @@ export function openDeck(game: Game, changed: () => void): void {
         storeSave(game.storage, game.save);
         render();
         body.querySelector<HTMLElement>(`[data-change="${id}:${step}"]`)?.focus();
+      });
+    }
+    for (const button of body.querySelectorAll<HTMLButtonElement>('[data-try]')) {
+      button.addEventListener('click', () => {
+        addUnit(game.save, button.dataset.try as UnitId);
+        storeSave(game.storage, game.save);
+        changed();
+        render();
       });
     }
     const reset = body.querySelector<HTMLButtonElement>('[data-reset]')!;
@@ -103,6 +114,7 @@ export function openRules(): void {
       <li><b>Verloren:</b> Wer ${RULES.emptySeconds} Sekunden lang niemanden auf dem Feld hat, verliert. Solange dein Feld leer ist, kommt kein Nachschub. Heb dir also eine Karte auf.</li>
       <li><b>Tank:</b> Wer direkt hinter Schlammwanst steht, kann nicht einzeln angegriffen werden.</li>
       <li><b>Gift (grüner Balkenrand):</b> schadet über Zeit und springt beim Tod auf Nachbarn über.</li>
+      <li><b>Glühender Boden:</b> Nach Schlots Ausbruch verbrennen Gegner, die darauf stehen. Wer Schlot im Nahkampf schlägt, verbrennt sich auch.</li>
       <li><b>Markiert (roter Balkenrand):</b> der nächste Treffer macht 50 % mehr Schaden.</li>
       <li><b>Seuchennebel:</b> schadet nach ${RULES.fogSeconds / 60} Minuten allen, jede Sekunde stärker.</li>
     </ul>`,

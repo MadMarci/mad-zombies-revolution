@@ -14,6 +14,7 @@ const REMAINS: Partial<Record<FigureId, Remains>> = {
   rohrkriecher: { color: 0x5fd8e8, rise: 0.6 }, // kalter Dunst
   knochenschuetze: { color: 0xe8dcb0, rise: 0.6 }, // Knochenstaub
   grabenbrecher: { color: 0xff8a3a, rise: 1.1 }, // Glut
+  schlot: { color: 0xff5a1a, rise: 1.2 }, // Glut
   blindgaenger: { color: 0xff6a2a, rise: 1.3 }, // Glut
 };
 export const remainsOf = (id: FigureId): Remains => REMAINS[id] ?? ASH;
