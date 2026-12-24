@@ -1,6 +1,6 @@
 # Mad Zombies Revolution
 
-Rundenbasiertes Zombie-Game für den Browser, zuerst für PC im Querformat. Jede Ansicht muss auch im Handy-Querformat funktionieren.
+Zombies sammeln, Deck bauen, aufstellen: Im Kampf laufen und schlagen alle von selbst, du setzt nach. Zuerst für PC im Querformat. Jede Ansicht muss auch im Handy-Querformat funktionieren.
 
 **Spielen:** https://madmarci.github.io/mad-zombies-revolution/
 
@@ -18,11 +18,12 @@ npm run test:e2e   # Tests im Browser (PC und Handy), vorher bauen
 
 ## Aufbau
 
-- `src/screens/`: eine Datei pro Ansicht. Neue Ansichten in `src/main.ts` eintragen.
-- `src/game/`: Spielregeln ohne Zugriff auf die Seite, einzeln testbar und später für Online-Duelle nutzbar.
-  - `units.ts` (Zombies mit Werten und Moves) und `decks.ts` gelten für alle Kampfmodi.
-  - `turn-battle/`: Spielmodus 1, rundenbasiert, mit Regeln (`engine.ts`) und Computergegner (`ai.ts`). Ein weiterer Modus bekommt einen eigenen Ordner daneben.
-- `src/art/`: Platzhalter-Grafiken. Für den endgültigen Stil nur diese Dateien ersetzen.
+- `src/game/`: Spielregeln ohne Zugriff auf Seite oder Grafik, einzeln testbar.
+  - `units.ts`, `deck.ts`, `levels.ts`, `save.ts`: Zombies, Deck, Level und Spielstand.
+  - `battle/sim.ts`: der Kampf in festen Zeitschritten. Gleicher Startwert und gleiche Eingaben ergeben denselben Kampf, damit später Online-Duelle möglich sind. Was über den Sieg entscheidet, steht nur in `finish()`.
+  - `battle/opponent.ts`: der Computergegner.
+- `src/world/`: die 3D-Welt mit three.js. `stage.ts` hält Kamera und Uhr, `figures.ts` ist die einzige Stelle mit dem Aussehen der Zombies (noch Platzhalter).
+- `src/screens/`: Bedienung über der 3D-Welt.
 - `tests/`: Tests im echten Browser mit PC- und Handy-Größe.
 
 Jeder Pull Request wird getestet. Jeder Merge auf `main` wird getestet und danach automatisch veröffentlicht (`.github/workflows/pages.yml`).
