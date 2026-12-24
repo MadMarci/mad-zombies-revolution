@@ -80,3 +80,12 @@ test('Schritte richten sich nach dem echten Tempo', () => {
   expect(steps(0.8)).toBeCloseTo(1, 1);
   expect(steps(1.6)).toBeCloseTo(2, 1);
 });
+
+test('Mitte des Körpers folgt dem Skelett, auch wenn die Figur beim Sterben wegfällt', () => {
+  const figure = new ModelFigure(model(['idle', 'death']));
+  figure.root.position.z = 2;
+  figure.die();
+  run(figure, 2);
+  expect(figure.middle().x).toBeCloseTo(5);
+  expect(figure.middle().z).toBeCloseTo(2);
+});

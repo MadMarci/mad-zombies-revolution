@@ -1,6 +1,7 @@
 import {
   AnimationMixer,
   BackSide,
+  Bone,
   Group,
   LoopOnce,
   Mesh,
@@ -12,6 +13,7 @@ import {
   type MeshToonMaterial,
 } from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { ASH, Dissolve } from './dissolve';
 import type { Figure } from './figure';
 import type { Model } from './models';
 import { inkedMaterial } from './shapes';
@@ -33,6 +35,8 @@ export class ModelFigure implements Figure {
   private readonly clips: Partial<Record<Clip, AnimationAction>> = {};
   private readonly materials: MeshToonMaterial[] = [];
   private readonly outlines: Mesh[] = [];
+  private readonly ink = outlineMaterial();
+  private readonly melt: Dissolve;
   private flash = 0;
   /** Laufender Angriff oder Special. */
   private move: AnimationAction | null = null;
@@ -43,7 +47,9 @@ export class ModelFigure implements Figure {
   private readonly lastPlace = new Vector3();
   private speed = 0;
 
-  constructor(model: Model) {
+  constructor(model: Model, readonly remains = ASH) {
+    this.melt = new Dissolve(remains.color);
+    this.melt.apply(this.ink);
     this.inner = new Group();
     this.inner.add(clone(model.scene));
     this.root.add(this.inner);
@@ -71,7 +77,7 @@ export class ModelFigure implements Figure {
     this.inner.traverse((o) => void (o instanceof Mesh && meshes.push(o)));
     for (const mesh of meshes) {
       const old = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as MeshStandardMaterial;
-      const material = inkedMaterial();
+      const material = this.melt.apply(inkedMaterial());
       material.map = old.map;
       material.color.copy(old.color);
       material.vertexColors = old.vertexColors;
@@ -85,8 +91,9 @@ export class ModelFigure implements Figure {
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.frustumCulled = false; // das Skelett bewegt sich aus der Ausgangsform heraus
       this.materials.push(material);
+      this.melt.shadow(mesh);
 
-      const ink = outlineMaterial();
+      const { ink } = this;
       const hull = mesh instanceof SkinnedMesh ? new SkinnedMesh(mesh.geometry, ink) : new Mesh(mesh.geometry, ink);
       if (mesh instanceof SkinnedMesh) (hull as SkinnedMesh).bind(mesh.skeleton, mesh.bindMatrix);
       hull.frustumCulled = false;
@@ -123,6 +130,22 @@ export class ModelFigure implements Figure {
     this.start('death');
     this.dying = true;
     return this.clips.death?.getClip().duration ?? 0.4;
+  }
+
+  dissolve(amount: number): void {
+    this.melt.set(amount);
+  }
+
+  middle(): Vector3 {
+    const sum = new Vector3();
+    const at = new Vector3();
+    let bones = 0;
+    this.inner.traverse((o) => {
+      if (!(o instanceof Bone)) return;
+      sum.add(o.getWorldPosition(at));
+      bones++;
+    });
+    return bones ? sum.divideScalar(bones) : this.root.getWorldPosition(sum);
   }
 
   makeGhost(): void {
@@ -186,15 +209,15 @@ export class ModelFigure implements Figure {
     this.root.removeFromParent();
     this.mixer.stopAllAction();
     for (const material of this.materials) material.dispose();
+    this.ink.dispose();
+    this.melt.dispose();
     this.inner.traverse((o) => void (o instanceof SkinnedMesh && o.skeleton.dispose()));
   }
 }
 
-let ink: MeshBasicMaterial | undefined;
 /** Schiebt die Rückseite entlang der Normalen nach außen, auch bei bewegtem Skelett. */
 function outlineMaterial(): MeshBasicMaterial {
-  if (ink) return ink;
-  ink = new MeshBasicMaterial({ color: 0x07080a, side: BackSide });
+  const ink = new MeshBasicMaterial({ color: 0x07080a, side: BackSide });
   ink.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace(
       '#include <project_vertex>',
