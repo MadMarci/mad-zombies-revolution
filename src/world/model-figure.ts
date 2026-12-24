@@ -8,6 +8,7 @@ import {
   MeshStandardMaterial,
   SkinnedMesh,
   type AnimationAction,
+  Vector3,
   type MeshToonMaterial,
 } from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -17,6 +18,10 @@ import { inkedMaterial } from './shapes';
 
 type Clip = 'idle' | 'walk' | 'attack' | 'special' | 'death';
 const OUTLINE = 0.02;
+/** Zu diesem Tempo passt walk in Originalgröße, in Einheiten pro Sekunde. */
+const WALK_SPEED = 0.8;
+/** So schnell geht eine abgebrochene Bewegung in die nächste über. */
+const FADE_SECONDS = 0.15;
 
 /** Figur aus einer GLB-Datei mit Skelett. Welche Animationen sie braucht, steht in models/README.md. */
 export class ModelFigure implements Figure {
@@ -31,7 +36,12 @@ export class ModelFigure implements Figure {
   private flash = 0;
   /** Laufender Angriff oder Special. */
   private move: AnimationAction | null = null;
+  /** Abgebrochene Bewegung, die noch ausklingt. */
+  private old: AnimationAction | null = null;
+  private oldWeight = 0;
   private dying = false;
+  private readonly lastPlace = new Vector3();
+  private speed = 0;
 
   constructor(model: Model) {
     this.inner = new Group();
@@ -94,9 +104,15 @@ export class ModelFigure implements Figure {
   }
 
   private start(name: Clip): void {
-    if (this.dying) return;
-    this.move?.stop();
-    this.move = this.clips[name]?.reset().play() ?? null;
+    const next = this.clips[name];
+    if (this.dying || !next) return;
+    if (this.move && this.move !== next) {
+      this.old?.stop();
+      this.old = this.move;
+      this.oldWeight = this.move.getEffectiveWeight();
+    }
+    if (this.old === next) this.old = null;
+    this.move = next.reset().play();
   }
 
   hit(): void {
@@ -104,10 +120,9 @@ export class ModelFigure implements Figure {
   }
 
   die(): number {
+    this.start('death');
     this.dying = true;
-    this.move?.stop();
-    this.move = this.clips.death?.reset().play() ?? null;
-    return this.move?.getClip().duration ?? 0.4;
+    return this.clips.death?.getClip().duration ?? 0.4;
   }
 
   makeGhost(): void {
@@ -130,12 +145,23 @@ export class ModelFigure implements Figure {
     if (this.move) {
       const { time } = this.move;
       const left = this.move.getClip().duration - time;
-      weight = Math.min(1, 0.2 + time / 0.08, this.dying ? 1 : left / 0.12);
+      weight = Math.min(1, time / 0.08, this.dying ? 1 : left / 0.12);
       this.move.setEffectiveWeight(weight);
     }
-    const walk = this.clips.walk ? this.walking : 0;
-    this.clips.idle?.setEffectiveWeight((1 - weight) * (1 - walk));
-    this.clips.walk?.setEffectiveWeight((1 - weight) * walk);
+    let rest = 1 - weight;
+    if (this.old) {
+      this.oldWeight -= dt / FADE_SECONDS;
+      const share = Math.max(0, this.oldWeight) * rest;
+      this.old.setEffectiveWeight(share);
+      rest -= share;
+      if (this.oldWeight <= 0) {
+        this.old.stop();
+        this.old = null;
+      }
+    }
+    const walk = this.clips.walk ? Math.min(1, this.walking * 2) : 0;
+    this.clips.idle?.setEffectiveWeight(rest * (1 - walk));
+    this.clips.walk?.setEffectiveWeight(rest * walk).setEffectiveTimeScale(this.pace(dt));
     this.mixer.update(dt);
 
     this.inner.scale.setScalar(1 + this.puff * 0.2);
@@ -143,6 +169,17 @@ export class ModelFigure implements Figure {
       const glow = material.userData.glow;
       material.emissive.setRGB(glow.r + this.flash * 0.4, glow.g + this.flash * 0.14, glow.b + this.flash * 0.08);
     }
+  }
+
+  /** Schritte passen zum echten Weg über den Boden, sonst rutschen die Füße. */
+  private pace(dt: number): number {
+    const { position, scale } = this.root;
+    if (dt > 0) {
+      const now = Math.min(3, position.distanceTo(this.lastPlace) / dt);
+      this.speed += (now - this.speed) * Math.min(1, dt * 8);
+      this.lastPlace.copy(position);
+    }
+    return Math.max(0.3, this.speed / (WALK_SPEED * scale.z));
   }
 
   dispose(): void {
