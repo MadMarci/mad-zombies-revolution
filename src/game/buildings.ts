@@ -14,7 +14,6 @@ export interface BuildingType {
   name: string;
   /** Kurz fürs Schild. */
   short: string;
-  text: string;
   /** Gammelfleisch für Stufe 2 und Stufe 3. */
   cost: Record<2 | 3, number>;
   /** Zombies, die hier nachwachsen und aufgewertet werden. */
@@ -25,40 +24,34 @@ export const BUILDINGS: Record<BuildingId, BuildingType> = {
   gruft: {
     name: 'Hauptgruft',
     short: 'Hauptgruft',
-    text: 'Das Herz deiner Basis. Kein anderes Gebäude kann eine höhere Stufe haben als sie.',
     cost: { 2: 1000, 3: 3000 },
   },
   grube: {
     name: 'Fleischgrube',
     short: 'Fleischgrube',
-    text: 'Hier sammelt sich Gammelfleisch, auch wenn du nicht spielst. Irgendwann ist die Grube voll, also schau vorbei.',
     cost: { 2: 400, 3: 1200 },
   },
   krieger: {
     name: 'Krieger-Kaserne',
     short: 'Krieger',
-    text: 'Ein Unterstand voller Spaten und schlechter Laune.',
     cost: { 2: 600, 3: 2000 },
     units: ['grabenbrecher', 'eisenkarl', 'saegeschwester', 'aderlasser'],
   },
   tank: {
     name: 'Tank-Kaserne',
     short: 'Tanks',
-    text: 'Dicke Mauern für dicke Zombies.',
     cost: { 2: 600, 3: 2000 },
     units: ['schlammwanst', 'flickenmann', 'grufthueter'],
   },
   gift: {
     name: 'Gift- und Schützen-Kaserne',
     short: 'Gift & Schützen',
-    text: 'Unten blubbert die Brühe, oben vom Turm wird geschossen.',
     cost: { 2: 600, 3: 2000 },
     units: ['siffer', 'knochenschuetze', 'messerjule'],
   },
   spezial: {
     name: 'Spezialisten-Kaserne',
     short: 'Spezialisten',
-    text: 'Für alle, die durch Rohre kriechen oder plötzlich explodieren.',
     cost: { 2: 600, 3: 2000 },
     units: ['rohrkriecher', 'blindgaenger', 'schlot', 'traenenclown', 'schocker', 'klagefrau'],
   },

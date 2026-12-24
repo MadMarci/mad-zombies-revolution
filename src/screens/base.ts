@@ -1,13 +1,33 @@
 import { BARRACKS_IDS, BUILDING_IDS, BUILDINGS, clockOf, collect, growing, hasOffer, isBuilt, pitContent, pitSize, stageOf, type BarracksId, type BuildingId } from '../game/buildings';
-import { LEVELS } from '../game/levels';
-import { storeSave } from '../game/save';
-import { UNITS, type UnitId } from '../game/units';
+import { activeDeck, storeSave } from '../game/save';
+import type { UnitId } from '../game/units';
 import type { Game, ScreenName } from '../main';
-import { openBuilding, openTestHelp } from './buildings';
+import type { PlaceId } from '../world/base';
+import { openBuilding, openProfile } from './buildings';
 import { openDecks } from './decks';
 import { html } from './html';
-import { buildingIcons, meatIcon, menuIcons } from './icons';
+import { meatIcon, menuIcons } from './icons';
 import { countdown } from './unit';
+
+const PLACES: readonly PlaceId[] = [...BUILDING_IDS, 'gate'];
+/** Mehr Zombies laufen auf der Basis nicht herum, sonst verdecken sie die Häuser. */
+const HERD_SIZE = 6;
+
+type Point = { x: number; y: number };
+
+/** Straffes Gummiband um eine Punktwolke. */
+function convexHull(points: Point[]): Point[] {
+  const sorted = [...points].sort((a, b) => a.x - b.x || a.y - b.y);
+  const half = (list: Point[]) => {
+    const line: Point[] = [];
+    for (const p of list) {
+      for (let a, b; (a = line.at(-2)) && (b = line.at(-1)) && (b.x - a.x) * (p.y - a.y) <= (b.y - a.y) * (p.x - a.x); ) line.pop();
+      line.push(p);
+    }
+    return line.slice(0, -1);
+  };
+  return [...half(sorted), ...half(sorted.reverse())];
+}
 
 /** Startbildschirm: erst der Titel über der Basis, dann die Basis selbst. */
 export function baseScreen(game: Game, go: (name: ScreenName) => void): Node {
@@ -17,48 +37,42 @@ export function baseScreen(game: Game, go: (name: ScreenName) => void): Node {
     <section class="base${game.entered ? '' : ' titled'}">
       <div class="title">
         <h1><span>Mad Zombies</span> <span>Revolution</span></h1>
-        <p>Halb Mensch, halb Zombie. Und die Toten hören auf dich.</p>
         <button class="button big" type="button" data-enter>Spielen</button>
         <p class="build">Version ${__BUILD__}</p>
       </div>
       <div class="home">
-        <div class="status"><img class="face" src="${world.portrait('held')}" alt="" /><p></p><p class="meat" title="Gammelfleisch"></p></div>
-        <button class="button help" type="button" data-help>Testhilfe</button>
-        ${BUILDING_IDS.map((id) => `<button class="sign" type="button" data-sign="${id}">${id === 'gruft' ? menuIcons.crypt : buildingIcons[id]}<span><b>${BUILDINGS[id].short}</b><small></small></span></button>`).join('')}
-        <button class="harvest" type="button" data-harvest hidden>${meatIcon()}<b></b></button>
-        <button class="sign" type="button" data-sign="gate">${menuIcons.gate}<span><b>Stadttor</b><small>Zur Story-Karte</small></span></button>
-        <footer>
-          <button class="button big" type="button" data-deck>${menuIcons.deck}Decks</button>
-          <ul class="herd" aria-label="Deine Sammlung"></ul>
-          <button class="button big fight" type="button" data-fight>${menuIcons.fight}Kämpfen</button>
-        </footer>
+        ${PLACES.map((id) => {
+          const name = id === 'gate' ? 'Kämpfen' : BUILDINGS[id].short;
+          return `<button class="place" type="button" data-place="${id}" aria-label="${name}"></button><p class="tag"><b>${name}</b><small></small></p>`;
+        }).join('')}
+        <button class="harvest" type="button" data-harvest aria-label="Gammelfleisch einsammeln" hidden>${meatIcon()}<b></b></button>
+        <button class="status" type="button" data-profile aria-label="Dein Profil"><img class="face" src="${world.portrait('held')}" alt="" /><span class="meat"></span></button>
+        <button class="icon-button deck-button" type="button" data-deck aria-label="Decks" title="Decks">${menuIcons.deck}</button>
       </div>
     </section>`);
   const find = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
-  const signs = ([...BUILDING_IDS, 'gate'] as const).map((name) => ({ at: base.signs[name], view: find(`[data-sign="${name}"]`) }));
+  const places = PLACES.map((id) => ({ id, view: find(`[data-place="${id}"]`), tag: find(`[data-place="${id}"] + .tag`) }));
 
-  /** Schilder und Gebäude auf den Stand der Uhr bringen. Fasst die Seite nur bei Änderungen an. */
+  /** Häuser auf den Stand der Uhr bringen. Fasst die Seite nur bei Änderungen an. */
   let shown = '';
   const tick = () => {
     const now = clockOf(save);
     const content = pitContent(save, now);
     const waiting = (id: BarracksId) => BUILDINGS[id].units!.flatMap((unit) => growing(save, unit, now)).sort((a, b) => a - b);
     const states = BUILDING_IDS.map((id) => {
-      if (!isBuilt(save, id)) return { id, text: 'Verschüttet', state: 'closed' };
+      if (!isBuilt(save, id)) return { id, text: '', state: 'closed' };
       const times = BUILDINGS[id].units ? waiting(id as BarracksId) : [];
-      const state = hasOffer(save, id) ? 'offer' : '';
-      if (times.length) return { id, text: `${times.length} ${times.length === 1 ? 'wächst' : 'wachsen'}: ${countdown(times[0], now)}`, state: `${state} busy` };
-      return { id, text: id === 'grube' && content >= pitSize(save) ? 'Voll!' : `Stufe ${stageOf(save, id)}`, state };
+      return { id, text: times.length ? countdown(times[0], now) : '', state: hasOffer(save, id) ? 'offer' : '' };
     });
     const next = JSON.stringify([states, content]);
     if (next === shown) return;
     shown = next;
     for (const { id, text, state } of states) {
-      const view = find(`[data-sign="${id}"]`);
-      view.className = `sign ${state}`;
-      view.querySelector('small')!.textContent = text;
+      const view = find(`[data-place="${id}"]`);
+      view.className = `place ${state}`;
+      view.nextElementSibling!.querySelector('small')!.textContent = text;
     }
-    // Erst ab einem kleinen Haufen, sonst ploppt der Knopf ständig wieder auf.
+    // Erst ab einem kleinen Haufen, sonst ploppt die Blase ständig wieder auf.
     find('.harvest').hidden = content < 5;
     find('.harvest b').textContent = `+${content}`;
     base.setLook({
@@ -68,56 +82,67 @@ export function baseScreen(game: Game, go: (name: ScreenName) => void): Node {
     });
   };
 
+  let herd = '';
   const refresh = () => {
     tick();
-    base.setHerd(save.collection);
-    find('.status p').innerHTML = `<b>Du</b><span>${Object.keys(save.records).length} von ${LEVELS.length} Leveln, ${save.collection.length} von ${Object.keys(UNITS).length} Zombies</span>`;
     find('.meat').innerHTML = `${meatIcon()}<b>${save.meat}</b>`;
-    find('.herd').innerHTML = (Object.keys(UNITS) as UnitId[])
-      .map((id) => {
-        const known = save.collection.includes(id);
-        return `<li title="${known ? UNITS[id].name : 'Unbekannt'}"><img class="face${known ? '' : ' unknown'}" src="${world.portrait(id)}" alt="${known ? UNITS[id].name : 'Unbekannt'}" /></li>`;
-      })
-      .join('');
+    const { cards } = activeDeck(save);
+    const next = [...(Object.keys(cards) as UnitId[]).filter((id) => cards[id]), 'schlurfer' as const].slice(0, HERD_SIZE);
+    // Nur bei einem anderen Deck neu aufstellen, sonst springen alle zurück.
+    if (herd === next.join()) return;
+    herd = next.join();
+    base.setHerd(next);
   };
-  const deck = () => openDecks(game, refresh);
-  const fight = () => go('map');
 
   find('[data-enter]').addEventListener('click', () => {
     game.entered = true;
     root.classList.remove('titled');
     void stage.zoom(1.35, 1, 1100);
   });
-  find('[data-deck]').addEventListener('click', deck);
-  for (const id of BUILDING_IDS) find(`[data-sign="${id}"]`).addEventListener('click', () => openBuilding(game, id, refresh));
-  find('[data-help]').addEventListener('click', () => openTestHelp(game, refresh));
+  for (const { id, view } of places) {
+    view.addEventListener('click', () => (id === 'gate' ? go('map') : openBuilding(game, id, refresh)));
+    // Auf dem Handy gibt es kein Drüberfahren, dort leuchtet das Haus beim Antippen auf.
+    for (const event of ['pointerenter', 'focus']) view.addEventListener(event, () => base.highlight(id));
+    for (const event of ['pointerleave', 'pointercancel', 'blur']) view.addEventListener(event, () => base.highlight(null));
+  }
+  find('[data-deck]').addEventListener('click', () => openDecks(game, refresh));
+  find('[data-profile]').addEventListener('click', () => openProfile(game, refresh));
   find('[data-harvest]').addEventListener('click', () => {
     collect(save, clockOf(save));
     storeSave(game.storage, save);
     refresh();
   });
-  find('[data-fight]').addEventListener('click', fight);
-  find('[data-sign="gate"]').addEventListener('click', fight);
 
+  base.highlight(null);
   refresh();
   stage.speed = 1;
-  const heap = base.signs.grube.clone().setY(2.3);
+  const harvest = find('.harvest');
   let pause = 0;
+  let seen = '';
   stage.show(base, (dt) => {
     pause -= dt;
     if (pause <= 0) {
       pause = 0.5;
       tick();
     }
-    for (const { at, view } of signs) {
-      const { x, y } = stage.project(at);
-      view.style.transform = `translate(${x}px, ${y}px) translate(-50%, 0)`;
+    // Klickflächen nur nachziehen, wenn sich Kamera oder Gebäude geändert haben.
+    const view = `${shown}${stage.camera.matrixWorld.elements}${stage.camera.projectionMatrix.elements}`;
+    if (view === seen) return;
+    seen = view;
+    for (const place of places) {
+      const points = base.pointsOf(place.id).map((point) => stage.project(point));
+      const [xs, ys] = [points.map(({ x }) => x), points.map(({ y }) => y)];
+      const [left, top] = [Math.min(...xs), Math.min(...ys)].map(Math.round);
+      const [width, height] = [Math.max(...xs) - left, Math.max(...ys) - top].map(Math.round);
+      const frame = `left:${left}px;top:${top}px;width:${width}px;height:${height}px`;
+      place.tag.style.cssText = frame;
+      // Zugeschnitten auf den Umriss, damit sich Nachbarn nicht die Klicks wegnehmen.
+      const outline = convexHull(points).map(({ x, y }) => `${Math.round(x - left)}px ${Math.round(y - top)}px`);
+      place.view.style.cssText = `${frame};clip-path:polygon(${outline.join()})`;
+      if (place.id === 'grube') harvest.style.cssText = `left:${left + width / 2}px;top:${top}px`;
     }
-    const { x, y } = stage.project(heap);
-    find('.harvest').style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
   });
-  // Die Leiste unten soll die vorderen Kasernen nicht verdecken.
-  stage.setInsets(16, Math.min(72, window.innerHeight * 0.12));
+  stage.setInsets(8, 8);
   if (!game.entered) void stage.zoom(1.5, 1.35, 1800);
   return root;
 }

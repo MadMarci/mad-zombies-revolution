@@ -1,11 +1,11 @@
-import { Group, PointLight, Vector3 } from 'three';
+import { Group, Mesh, PointLight, Vector3 } from 'three';
 import { BARRACKS_IDS, type BarracksId, type BuildingId } from '../game/buildings';
 import type { UnitId } from '../game/units';
 import type { Stage } from '../game/upgrades';
 import { barracks, Brood, cryptExtras, demolish, meatHeap, pitExtras, PLOTS } from './buildings';
 import { createFigure, sizeOf, type Figure } from './figure';
 import { bonePile, crate, deadTree, fence, fireBarrel, glowSprite, ground, groundGlow, mist, nightScene, prop, tombstone, turnTo } from './scenery';
-import { ball, box, cone, limb, seeded, tube, type Vec } from './shapes';
+import { ball, box, cone, lightOutline, limb, seeded, tube, type Vec } from './shapes';
 import type { Place } from './stage';
 
 const windowGlow = 0x9dff57;
@@ -122,6 +122,9 @@ export interface BaseLook {
   busy: Record<BarracksId, boolean>;
 }
 
+/** Anklickbare Orte der Basis. */
+export type PlaceId = BuildingId | 'gate';
+
 const HOME = new Vector3(0, 0, -3.3);
 const PIT = new Vector3(-9.6, 0, 0);
 
@@ -131,16 +134,11 @@ export class Base implements Place {
   readonly direction = new Vector3(0, 0.95, 1);
   readonly width = 24;
   readonly height = 13.8;
-  /** Wo die Schilder der Orte hängen. */
-  readonly signs: Record<BuildingId | 'gate', Vector3> = {
-    gruft: new Vector3(-0.2, 0.2, -0.9),
-    gate: new Vector3(9.4, 0.2, 0.8),
-    grube: new Vector3(-9.6, 0.1, 1.3),
-    krieger: new Vector3(-5.6, 0, -1.6),
-    tank: new Vector3(5.6, 0, -1.6),
-    gift: new Vector3(-5.8, 0, 6.4),
-    spezial: new Vector3(5.8, 0, 6.4),
-  };
+  /** Teile, die immer stehen. Was von der Stufe abhängt, liegt in `built`. */
+  private readonly fixed: Partial<Record<PlaceId, Group>>;
+  /** Punkte auf der Oberfläche jedes Ortes, für seine Klickfläche. */
+  private readonly shapes = new Map<PlaceId, Vector3[]>();
+  private lit: PlaceId | null = null;
   private readonly fire = fireBarrel([3.1, 0, 1.3]);
   private readonly fog = mist(8, 28, 16, 12);
   private readonly hero = createFigure('held');
@@ -159,6 +157,8 @@ export class Base implements Place {
     const hole = pit();
     hole.position.copy(PIT);
     hole.add(this.heap.object);
+    const entrance = gate();
+    this.fixed = { gruft: home, grube: hole, gate: entrance };
     for (const id of BARRACKS_IDS) {
       const { at, turn } = PLOTS[id];
       const side = Math.sign(at.x);
@@ -182,7 +182,7 @@ export class Base implements Place {
         },
       }),
       home,
-      gate(),
+      entrance,
       hole,
       this.hero.root,
       this.herd,
@@ -207,6 +207,7 @@ export class Base implements Place {
       bonePile([-3.6, 0, 1.1]),
       bonePile([2.4, 0, 5.4]),
     );
+    this.measure('gate');
   }
 
   /** Baut nur um, was sich seit dem letzten Mal geändert hat. */
@@ -221,9 +222,44 @@ export class Base implements Place {
       else if (id !== 'grube') group.rotation.y = PLOTS[id].turn;
       this.scene.add(group);
       this.built.set(id, { stage, group });
+      this.measure(id);
+      if (this.lit === id) lightOutline(group, true);
     }
     this.heap.show(meat);
     for (const id of BARRACKS_IDS) this.broods[id].object.visible = busy[id];
+  }
+
+  private partsOf(id: PlaceId): Group[] {
+    return [this.fixed[id], id === 'gate' ? undefined : this.built.get(id)?.group].filter((part) => part !== undefined);
+  }
+
+  private measure(id: PlaceId): void {
+    const points: Vector3[] = [];
+    for (const part of this.partsOf(id)) {
+      part.updateWorldMatrix(true, true);
+      // Nur Festes zählt: Lichtscheine würden die Fläche aufblähen.
+      part.traverse((piece) => {
+        if (!(piece instanceof Mesh)) return;
+        const { position } = piece.geometry.attributes;
+        const step = Math.max(1, Math.floor(position.count / 60));
+        for (let i = 0; i < position.count; i += step) {
+          points.push(new Vector3().fromBufferAttribute(position, i).applyMatrix4(piece.matrixWorld));
+        }
+      });
+    }
+    this.shapes.set(id, points);
+  }
+
+  pointsOf(id: PlaceId): Vector3[] {
+    return this.shapes.get(id) ?? [];
+  }
+
+  /** Lässt den Umriss eines Ortes leuchten, null = keinen. */
+  highlight(id: PlaceId | null): void {
+    if (id === this.lit) return;
+    if (this.lit) for (const part of this.partsOf(this.lit)) lightOutline(part, false);
+    if (id) for (const part of this.partsOf(id)) lightOutline(part, true);
+    this.lit = id;
   }
 
   /** Deine Zombies schlurfen in der Basis herum. */

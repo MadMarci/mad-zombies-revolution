@@ -28,8 +28,8 @@ test('Start auf der Basis, Deck und Karte lassen sich öffnen', async ({ page })
   await page.getByRole('button', { name: 'Hauptgruft' }).click();
   await page.getByRole('button', { name: 'Decks und Sammlung' }).click();
   await expect(page.getByRole('heading', { name: 'Decks' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Schlurfer' })).toBeVisible();
-  await expect(page.locator('.unit-tile.locked').first()).toContainText('Unbekannt');
+  await expect(page.locator('.lineup')).toContainText('20');
+  await expect(page.locator('.missing li').first()).toBeVisible();
   await page.getByRole('button', { name: 'Schließen' }).click();
   await page.getByRole('button', { name: 'Kämpfen' }).click();
   await expect(page.locator('.circle.open')).toHaveCount(1);
@@ -185,7 +185,6 @@ test('ganzer Kampf: Sieg bringt Sarg und neuen Zombie, beides bleibt gespeichert
 
   await page.reload();
   await page.getByRole('button', { name: 'Spielen' }).click();
-  await expect(page.locator('.status')).toContainText(/1 von \d+ Leveln/);
   await expect(page.locator('.status .meat')).toContainText('60');
   expect(errors).toEqual([]);
 });

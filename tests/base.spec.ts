@@ -19,11 +19,12 @@ test('Basis: sammeln, ausbauen, Weg wählen, nachzüchten, alles bleibt gespeich
     copies: { grabenbrecher: 2 },
     healing: { grabenbrecher: [Date.now() + 300_000, Date.now() + 400_000] },
   });
-  const sign = (id: string) => page.locator(`[data-sign="${id}"]`);
+  const sign = (id: string) => page.locator(`[data-place="${id}"]`);
+  const tag = (id: string) => page.locator(`[data-place="${id}"] + .tag small`);
   const dialog = page.getByRole('dialog');
   const close = () => page.getByRole('button', { name: 'Schließen' }).click();
-  await expect(sign('krieger')).toContainText('2 wachsen');
-  await expect(sign('tank')).toContainText('Verschüttet');
+  await expect(tag('krieger')).toHaveText(/[34]:\d\d/);
+  await expect(sign('tank')).toHaveClass(/closed/);
 
   // Alle Schilder sind frei klickbar, auch am Handy.
   for (const id of ['gruft', 'grube', 'krieger', 'tank', 'gift', 'spezial']) {
@@ -32,12 +33,12 @@ test('Basis: sammeln, ausbauen, Weg wählen, nachzüchten, alles bleibt gespeich
     await close();
   }
 
-  await page.getByRole('button', { name: 'Testhilfe' }).click();
-  await page.getByRole('button', { name: '8 Stunden vorspulen' }).click();
-  await page.getByRole('button', { name: '1000 Gammelfleisch' }).click();
-  await page.getByRole('button', { name: '1000 Gammelfleisch' }).click();
+  await page.getByRole('button', { name: 'Dein Profil' }).click();
+  await page.getByRole('button', { name: '+8 Stunden' }).click();
+  await page.getByRole('button', { name: '+1000' }).click();
+  await page.getByRole('button', { name: '+1000' }).click();
   await close();
-  await expect(sign('krieger')).toContainText('Stufe 1');
+  await expect(tag('krieger')).toBeEmpty();
   await page.locator('[data-harvest]').click();
   await expect(page.locator('.status .meat')).toContainText('2240');
 
@@ -57,7 +58,6 @@ test('Basis: sammeln, ausbauen, Weg wählen, nachzüchten, alles bleibt gespeich
 
   await page.reload();
   await page.getByRole('button', { name: 'Spielen' }).click();
-  await expect(sign('gruft')).toContainText('Stufe 2');
   await sign('krieger').click();
   await expect(dialog.locator('.path.taken')).toContainText('Berserker');
   expect(errors).toEqual([]);
@@ -83,11 +83,11 @@ test('Niederlage: Gefallene fehlen im Deck und wachsen in der Basis nach', async
   await expect(result.locator('.fallen')).toContainText('1×');
   await page.getByRole('button', { name: 'Zur Karte' }).click();
   await page.locator('[data-spot="glockenturm"] .circle').click();
-  await expect(page.locator('.absent')).toContainText('Ein Zombie');
+  await expect(page.locator('.absent')).toContainText('1 wächst');
   await expect(page.getByRole('button', { name: 'In den Kampf' })).toBeInViewport({ ratio: 0.95 });
   await page.getByRole('button', { name: 'Schließen' }).click();
   await page.getByRole('button', { name: 'Übersicht' }).click();
   await page.getByRole('button', { name: 'Zur Basis' }).click();
-  await expect(page.locator('.sign.busy')).toContainText('1 wächst');
+  await expect(page.locator('.tag small:not(:empty)')).toHaveCount(1);
   expect(errors).toEqual([]);
 });

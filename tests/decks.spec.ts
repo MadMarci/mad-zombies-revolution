@@ -18,22 +18,24 @@ test('Decks: benennen, füllen, im Fenster aufwerten und vor dem Kampf wählen',
   const close = () => dialog.getByRole('button', { name: 'Schließen' }).click();
 
   await page.locator('.home [data-deck]').click();
-  await expect(dialog.locator('[data-slot="0"]')).toContainText('4 von 20');
+  await expect(dialog.locator('[data-slot="0"]')).toContainText('4 / 20');
   await dialog.locator('[data-slot="1"]').click();
   await dialog.getByLabel('Name des Decks').fill('<b>Gift</b>');
-  await dialog.getByRole('button', { name: 'Siffer mehr' }).click();
-  await dialog.getByRole('button', { name: 'Siffer mehr' }).click();
-  await expect(dialog.locator('[data-slot="1"]')).toContainText('<b>Gift</b>2 von 20');
-  await expect(dialog.locator('[data-slot="0"]')).toContainText('4 von 20');
+  await dialog.getByRole('button', { name: 'Siffer ins Deck' }).click();
+  await dialog.getByRole('button', { name: 'Siffer ins Deck' }).click();
+  await dialog.getByRole('button', { name: 'Siffer ins Deck' }).click();
+  await dialog.getByRole('button', { name: 'Siffer rausnehmen' }).click();
+  await expect(dialog.locator('[data-slot="1"]')).toContainText('<b>Gift</b>2 / 20');
+  await expect(dialog.locator('[data-slot="0"]')).toContainText('4 / 20');
 
   await dialog.getByRole('button', { name: 'Upgrades' }).click();
-  await expect(dialog.locator('.unit-tile').first()).toContainText('Bereit für Stufe 2!');
+  await expect(dialog.locator('.unit-tile').first()).toContainText('Bereit!');
   await dialog.getByRole('button', { name: 'Grabenbrecher' }).click();
   await dialog.getByRole('button', { name: 'Berserker' }).click();
   await expect(dialog.locator('.path.taken')).toContainText('Berserker');
   await close();
   await expect(dialog.locator('.unit-tile.offer')).toHaveCount(0);
-  await expect(dialog).toContainText('Weg: Berserker');
+  await expect(dialog).toContainText('Berserker');
   await close();
 
   await page.getByRole('button', { name: 'Kämpfen' }).click();
@@ -42,8 +44,8 @@ test('Decks: benennen, füllen, im Fenster aufwerten und vor dem Kampf wählen',
   await expect(select.locator('option')).toHaveText(['Deck 1', '<b>Gift</b>']);
   await expect(select).toHaveValue('1');
   await select.selectOption('0');
-  await dialog.getByRole('button', { name: 'Ändern' }).click();
-  await dialog.getByRole('button', { name: 'Grabenbrecher mehr' }).click();
+  await dialog.getByRole('button', { name: 'Deck ändern' }).click();
+  await dialog.getByRole('button', { name: 'Grabenbrecher ins Deck' }).click();
   await close();
   await expect(dialog.getByRole('button', { name: 'In den Kampf' })).toBeInViewport({ ratio: 0.95 });
   await dialog.getByRole('button', { name: 'In den Kampf' }).click();
@@ -53,10 +55,12 @@ test('Decks: benennen, füllen, im Fenster aufwerten und vor dem Kampf wählen',
   await page.getByRole('button', { name: 'Spielen' }).click();
   await page.locator('.home [data-deck]').click();
   await expect(dialog.locator('[data-slot="0"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(dialog.locator('[data-slot="0"]')).toContainText('5 von 20');
-  await expect(dialog.locator('[data-slot="1"]')).toContainText('2 von 20');
+  await expect(dialog.locator('[data-slot="0"]')).toContainText('5 / 20');
+  await expect(dialog.locator('[data-slot="1"]')).toContainText('2 / 20');
 
   // Alles löschen geht erst beim zweiten Klick.
+  await close();
+  await page.getByRole('button', { name: 'Dein Profil' }).click();
   await dialog.getByRole('button', { name: 'Neu anfangen' }).click();
   await dialog.getByRole('button', { name: 'Wirklich alles löschen?' }).click();
   await page.getByRole('button', { name: 'Spielen' }).click();

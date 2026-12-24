@@ -8,7 +8,7 @@ import type { Game, ScreenName } from '../main';
 import { deckFaces, deckOptions, openDecks } from './decks';
 import { face, openDialog } from './dialogs';
 import { html } from './html';
-import { coffinIcon, meatIcon, regionIcons, spotIcons } from './icons';
+import { coffinIcon, meatIcon, menuIcons, regionIcons, spotIcons, statIcons } from './icons';
 
 const nameOf = (id: string) => LEVELS.find((level) => level.id === id)?.name ?? 'das Level davor';
 
@@ -23,10 +23,10 @@ export function mapScreen(game: Game, go: (name: ScreenName) => void): Node {
     <section class="map">
       <div class="spots"></div>
       <header>
-        ${region ? '<button class="button" type="button" data-overview>Übersicht</button>' : '<button class="button" type="button" data-home>Zur Basis</button>'}
+        ${region ? `<button class="icon-button" type="button" data-overview aria-label="Übersicht" title="Übersicht">${menuIcons.gate}</button>` : `<button class="icon-button" type="button" data-home aria-label="Zur Basis" title="Zur Basis">${menuIcons.crypt}</button>`}
         <h2>${region ? region.name : 'Aschfurt'}</h2>
         <p class="meat" title="Gammelfleisch">${meatIcon()}<b>${save.meat}</b></p>
-        <button class="button" type="button" data-deck>Decks</button>
+        <button class="icon-button" type="button" data-deck aria-label="Decks" title="Decks">${menuIcons.deck}</button>
       </header>
       <button class="button pan" type="button" data-pan="-1" aria-label="Karte nach links">‹</button>
       <button class="button pan" type="button" data-pan="1" aria-label="Karte nach rechts">›</button>
@@ -170,7 +170,7 @@ const faces = (game: Game, ids: UnitId[], rare: boolean) =>
   ids
     .map((id) => {
       const known = game.save.collection.includes(id);
-      return `<span class="find${rare ? ' rare' : ''}">${face(game, id, known)}<small>${known ? UNITS[id].name : 'Unbekannt'}</small></span>`;
+      return `<span class="find${rare ? ' rare' : ''}">${face(game, id, known)}<small>${known ? UNITS[id].name : ''}</small></span>`;
     })
     .join('');
 
@@ -193,21 +193,20 @@ function openLevel(game: Game, level: Level, start: (level: Level) => void): voi
         return `<li class="${coffin}${coffin === bestCoffin ? ' reached' : ''}">
           ${coffinIcon(coffin)}
           <div><b>${COFFIN_NAMES[coffin]}</b><strong>${times[coffin]}</strong></div>
-          <div class="inside"><span>${copies} Exemplare</span><span>je ${Math.round(rare * 100)} % selten</span></div>
+          <div class="inside"><b>${copies}×</b><span class="rare">${Math.round(rare * 100)} %</span></div>
         </li>`;
       }).join('')}</ul>
       <div class="loot">
-        ${best ? `<p>Deine Bestzeit: <b>${clock(best)}</b></p>` : cleared ? '<p>Geschafft, aber noch ohne Zeit.</p>' : ''}
-        ${joins ? `<p class="joins">${known ? `Erster Sieg: ${KNOWN_BONUS} Exemplare extra` : 'Erster Sieg: ein neuer Zombie für dich'}</p>` : ''}
-        <p>Kann im Sarg liegen:</p>
+        ${best ? `<p>Bestzeit <b>${clock(best)}</b></p>` : ''}
+        ${joins ? `<p class="joins">${known ? `Erster Sieg: +${KNOWN_BONUS} Exemplare` : 'Erster Sieg: neuer Zombie'}</p>` : ''}
         <div class="finds">${faces(game, level.loot.common, false)}${faces(game, level.loot.rare, true)}</div>
-        <p class="hint">Lila umrandet = selten. ${save.dry >= PITY ? 'Im nächsten Sarg liegt sicher einer!' : `Nach ${PITY} Särgen ohne Seltenen liegt im nächsten sicher einer.`}</p>
-        <p class="meat">${meatIcon()}<b>+${meatOf(level)}</b> Gammelfleisch je Sieg</p>
+        ${save.dry >= PITY ? '<p class="rare">Im nächsten Sarg liegt sicher ein seltener!</p>' : ''}
+        <p class="meat">${meatIcon()}<b>+${meatOf(level)}</b></p>
       </div>
     </div>
     <div class="lineup-box"></div>
     <div class="go">
-      ${open ? '<label>Dein Deck <select></select></label><button class="button" type="button" data-edit-deck>Ändern</button>' : ''}
+      ${open ? `<select aria-label="Dein Deck"></select><button class="icon-button" type="button" data-edit-deck aria-label="Deck ändern" title="Deck ändern">${menuIcons.deck}</button>` : ''}
       <button class="button big wide" type="button" data-start-level ${open ? '' : 'disabled'}>${open ? 'In den Kampf' : `Schaff zuerst: ${level.after.map(nameOf).join(' oder ')}`}</button>
     </div>`,
   );
@@ -222,7 +221,7 @@ function openLevel(game: Game, level: Level, start: (level: Level) => void): voi
     const missing = missingCount(save, clockOf(save));
     select.innerHTML = deckOptions(save);
     dialog.querySelector('.lineup-box')!.innerHTML = `${deckFaces(game, activeDeck(save).cards)}
-      ${missing ? `<p class="hint absent">${missing === 1 ? 'Ein Zombie aus deinem Deck wächst' : `${missing} Zombies aus deinem Deck wachsen`} noch nach. Solange ${missing === 1 ? 'springt ein Schlurfer' : 'springen Schlurfer'} ein.</p>` : ''}`;
+      ${missing ? `<p class="hint absent">${statIcons.time}${missing} ${missing === 1 ? 'wächst' : 'wachsen'} noch nach</p>` : ''}`;
   };
   select.addEventListener('change', () => {
     save.active = Number(select.value);

@@ -74,3 +74,10 @@ export const menuIcons = {
   crypt: sign(`<g stroke="${INK}" stroke-width="2.4"><path d="M8 35V16a12 12 0 0 1 24 0v19z" fill="#8d86a3"/><path d="M14 35V19a6 6 0 0 1 12 0v16z" fill="#2a1f33"/><path d="M4 35h32" stroke-width="4"/></g><circle cx="18" cy="23" r="1.5" fill="#b6f53c"/><circle cx="22.5" cy="23" r="1.5" fill="#b6f53c"/>`),
   gate: sign(`<g stroke="${INK}" stroke-width="2.2"><path d="M5 10l10-4 10 4 10-4v24l-10 4-10-4-10 4z" fill="#e3cd9a"/><path d="M15 6v24M25 10v24" stroke-width="1.5"/></g><path d="M9 26c4-8 8 0 12-6s4-6 9-6" fill="none" stroke="#c0392b" stroke-width="2.5" stroke-dasharray="3 3.5"/>`),
 };
+
+/** Kleine Zeichen vor Zahlen, damit kein Wort danebenstehen muss. */
+export const statIcons = {
+  hp: `<svg class="stat" viewBox="0 0 40 40" role="img" aria-label="Leben"><path d="M20 34C8 26 4 19 6 12c2-7 11-7 14 0 3-7 12-7 14 0 2 7-2 14-14 22z" fill="#d8432f" ${frame}/></svg>`,
+  damage: `<svg class="stat" viewBox="0 0 40 40" role="img" aria-label="Schaden"><path d="M9 6c1 9 0 17-4 27M20 5c1 10 0 19-4 29M31 6c1 9 0 17-4 27" fill="none" stroke="${INK}" stroke-width="8" stroke-linecap="round"/><path d="M9 6c1 9 0 17-4 27M20 5c1 10 0 19-4 29M31 6c1 9 0 17-4 27" fill="none" stroke="#ff8a3a" stroke-width="4" stroke-linecap="round"/></svg>`,
+  time: `<svg class="stat" viewBox="0 0 40 40" role="img" aria-label="Zeit"><path d="M10 5h20c0 9-6 10-6 15s6 6 6 15H10c0-9 6-10 6-15s-6-6-6-15z" fill="#d9e8df" ${frame}/><path d="M14 31c2-5 10-5 12 0v2H14z" fill="#8fce35"/></svg>`,
+};
