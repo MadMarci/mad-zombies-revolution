@@ -1,409 +1,522 @@
-import { figureOf } from '../art/figures';
-import { cemeteryScene } from '../art/scene';
-import { chooseAction } from '../game/turn-battle/ai';
-import {
-  applyAction,
-  createBattle,
-  getFighter,
-  legalActions,
-  readyFighters,
-  RULES,
-  type Action,
-  type Fighter,
-  type Side,
-  type Step,
-} from '../game/turn-battle/engine';
-import { describeMove, UNITS, type Move } from '../game/units';
-import type { ScreenName } from '../main';
-import { session } from '../session';
+import type { Vector3 } from 'three';
+import { Opponent, suggestCell } from '../game/battle/opponent';
+import { Battle, COLS, HAND_SIZE, ROWS, RULES, STEP, type Cell, type Fighter, type Side, type SimEvent } from '../game/battle/sim';
+import { buildArmy } from '../game/deck';
+import { LEVELS } from '../game/levels';
+import { recordWin, storeSave } from '../game/save';
+import { UNITS, type UnitId } from '../game/units';
+import type { Game, ScreenName } from '../main';
+import { tileKey, toWorld, type TileLook } from '../world/battlefield';
+import { Figure } from '../world/figures';
+import { turnTo } from '../world/scenery';
+import { openRules } from './dialogs';
 import { html } from './html';
-import { rulesDialog } from './rules-dialog';
-import type { Screen } from './screen-manager';
 
-type Kind = Action['kind'];
-const KINDS: Kind[] = ['basic', 'special', 'swap'];
-const PLAYER: Side = 'a';
+const FIGURE_SCALE = 0.86;
+const SHOTS: Partial<Record<UnitId, number>> = { siffer: 0xb8e63a, knochenschuetze: 0xffe0a0 };
 
-const nameOf = (fighter: Fighter) => UNITS[fighter.unit].name;
-const chargePips = (filled: number, total: number) =>
-  Array.from({ length: total }, (_, i) => `<i class="${i < filled ? 'on' : ''}"></i>`).join('');
+interface View {
+  figure: Figure;
+  bar: HTMLElement;
+  /** Zuletzt gezeigte Werte, damit nur Änderungen die Seite anfassen. */
+  shown: string;
+}
 
-let fast = false; // bleibt über mehrere Kämpfe hinweg eingestellt
+let fast = false; // gilt über mehrere Kämpfe hinweg
 
-export const battleScreen: Screen<ScreenName> = (go) => {
-  const { playerDeck, enemyDeck } = session;
-  let state = createBattle(playerDeck, enemyDeck, Math.random() < 0.5 ? 'a' : 'b');
-  let selected: string | null = null;
-  let kind: Kind | null = null;
-  let busy = true;
-  let closed = false;
+export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
+  const { world, save } = game;
+  const { stage, battlefield: field } = world;
+  const level = LEVELS[game.level];
+  const battle = new Battle(
+    { units: buildArmy(save.deck) },
+    { units: buildArmy(level.enemies), health: level.enemyHealth },
+    Math.floor(Math.random() * 2 ** 31),
+  );
+  const opponent = new Opponent(battle, 'b', level.enemyDelay);
+  const views = new Map<number, View>();
+  let selected: number | null = 0;
+  let hovered: { side: Side; cell: Cell } | null = null;
+  let ghost: { figure: Figure; unit: UnitId } | null = null;
+  let drag: { index: number; startX: number; startY: number; moved: boolean } | null = null;
+  let leftover = 0;
+  let boardSize = '';
+  let handShown = '';
 
   const root = html(`
-    <section class="battle" data-phase="busy">
-      <header class="battle-top">
-        <button class="small" type="button" data-leave>Aufgeben</button>
-        <p class="round"></p>
+    <section class="battle" data-phase="setup">
+      <div class="tiles"></div>
+      <div class="bars" aria-hidden="true"></div>
+      <header>
+        <button class="button" type="button" data-leave>Rückzug</button>
+        <p class="count own" aria-label="Deine übrigen Zombies"></p>
         <p class="message" role="status"></p>
-        <button class="small" type="button" data-speed aria-pressed="${fast}">Tempo x2</button>
-        <button class="small" type="button" data-rules>Regeln</button>
+        <p class="count enemy" aria-label="Übrige Zombies des Gegners"></p>
+        <button class="button" type="button" data-speed aria-pressed="${fast}">Tempo x2</button>
+        <button class="button" type="button" data-rules>Regeln</button>
       </header>
-      <div class="stage">${cemeteryScene}<div class="fighters"></div></div>
-      <footer class="actions">
-        <div class="active"></div>
-        ${KINDS.map((k) => `<button class="action" type="button" data-kind="${k}"></button>`).join('')}
+      <p class="alarm" role="alert" hidden></p>
+      <footer>
+        <button class="button" type="button" data-auto>Automatisch</button>
+        <div class="hand"></div>
+        <div class="supply"><span></span><b></b></div>
+        <button class="button big" type="button" data-start>Kampf starten</button>
       </footer>
+      <img class="dragged" alt="" hidden />
       <div class="result" hidden></div>
-      <div class="rotate"><p>Dreh dein Handy quer, dann geht der Kampf los.</p></div>
     </section>`);
-  const find = <T extends HTMLElement = HTMLElement>(selector: string) =>
-    root.querySelector<T>(selector)!;
-  const rules = rulesDialog(playerDeck, enemyDeck);
-  root.append(rules);
+  const find = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
 
-  const views = new Map<string, HTMLElement>();
-  for (const fighter of state.fighters) {
-    const view = html(`
-      <button class="fighter side-${fighter.side}" type="button" data-fighter="${fighter.key}">
-        <span class="body"><span class="idle">${figureOf(fighter.unit)}</span></span>
-        <span class="plate">
-          <span class="states"></span>
-          <span class="name">${nameOf(fighter)}</span>
-          <span class="hp"><span></span><b></b></span>
-          <span class="pips"></span>
-        </span>
-        <span class="preview"></span>
-      </button>`);
-    view.style.setProperty('--lane', String(fighter.lane));
-    view.addEventListener('click', () => clickFighter(fighter.key));
-    views.set(fighter.key, view);
-    find('.fighters').append(view);
-  }
+  // --- Felder: unsichtbare Schaltflächen genau über den 3D-Feldern ---
 
-  find('[data-leave]').addEventListener('click', () => leave('teamSelect'));
-  find('[data-rules]').addEventListener('click', () => rules.showModal());
-  find('[data-speed]').addEventListener('click', (event) => {
-    fast = !fast;
-    (event.currentTarget as HTMLElement).setAttribute('aria-pressed', String(fast));
-  });
-  for (const k of KINDS) {
-    find(`[data-kind="${k}"]`).addEventListener('click', () => chooseKind(k));
-  }
-
-  render();
-  void begin();
-  return root;
-
-  // --- Ablauf ---
-
-  async function begin(): Promise<void> {
-    say(state.turn === PLAYER ? 'Du fängst an.' : 'Der Gegner fängt an.');
-    await wait(900);
-    await nextTurn();
-  }
-
-  async function nextTurn(): Promise<void> {
-    if (closed) return;
-    if (state.winner) return showResult();
-    if (state.turn !== PLAYER) {
-      say('Der Gegner überlegt …');
-      await wait(650);
-      if (!closed) await perform(chooseAction(state));
-      return;
+  const tiles: { side: Side; cell: Cell; view: HTMLElement }[] = [];
+  for (const side of ['b', 'a'] as const) {
+    for (let row = 0; row < ROWS; row++) {
+      for (let col = 0; col < COLS; col++) {
+        const cell = { row, col };
+        const own = side === 'a';
+        const view = html(
+          own
+            ? `<button class="tile" type="button" data-tile="${row}-${col}" aria-label="Reihe ${row + 1}, Feld ${col + 1}"></button>`
+            : '<div class="tile"></div>',
+        );
+        view.addEventListener('pointerenter', () => hover({ side, cell }));
+        view.addEventListener('pointerleave', () => hover(null));
+        view.addEventListener('focus', () => hover({ side, cell }));
+        view.addEventListener('blur', () => hover(null));
+        if (own) view.addEventListener('click', () => clickTile(cell));
+        tiles.push({ side, cell, view });
+        find('.tiles').append(view);
+      }
     }
-    busy = false;
-    select(readyFighters(state, PLAYER)[0].key);
   }
 
-  async function perform(action: Action): Promise<void> {
-    busy = true;
-    const result = applyAction(state, action);
-    for (const step of result.steps) {
-      state = step.state;
-      render();
-      await play(step);
-      if (closed) return;
+  function layoutTiles(): void {
+    const size = `${window.innerWidth}x${window.innerHeight}`;
+    if (size === boardSize) return;
+    boardSize = size;
+    stage.setInsets(find('header').offsetHeight, find('footer').offsetHeight);
+    for (const { side, cell, view } of tiles) {
+      const corners = field.cellCorners(side, cell);
+      const left = Math.min(...corners.map((c) => c.x));
+      const top = corners[0].y;
+      view.style.left = `${left}px`;
+      view.style.top = `${top}px`;
+      view.style.width = `${Math.max(...corners.map((c) => c.x)) - left}px`;
+      view.style.height = `${corners[2].y - top}px`;
+      view.style.clipPath = `polygon(${corners.map((c) => `${c.x - left}px ${c.y - top}px`).join(',')})`;
     }
-    state = result.state;
-    render();
-    await nextTurn();
-  }
-
-  function leave(name: ScreenName): void {
-    closed = true;
-    go(name);
   }
 
   // --- Eingabe ---
 
-  function actionsFor(key: string, k: Kind): Action[] {
-    return legalActions(state).filter((a) => a.actor === key && a.kind === k);
+  function hover(spot: { side: Side; cell: Cell } | null): void {
+    hovered = spot;
+    paintTiles();
   }
 
-  function select(key: string): void {
-    selected = key;
-    kind = KINDS.find((k) => k !== 'swap' && actionsFor(key, k).length > 0) ?? null;
-    prompt();
+  function select(index: number | null): void {
+    selected = index !== null && battle.sides.a.hand[index] ? index : null;
+    paintTiles();
+    renderHand();
   }
 
-  function chooseKind(k: Kind): void {
-    if (busy || !selected) return;
-    const actions = actionsFor(selected, k);
-    if (!actions.length) return;
-    const needsTarget = k !== 'swap' && moveOf(selected, k).target !== 'self';
-    if (!needsTarget) return void perform(actions[0]);
-    kind = k;
-    prompt();
-  }
-
-  function clickFighter(key: string): void {
-    if (busy) return;
-    const fighter = getFighter(state, key);
-    if (fighter.side === PLAYER) {
-      if (fighter.hp > 0 && !fighter.acted) select(key);
-      return;
+  function clickTile(cell: Cell): void {
+    if (battle.isFree('a', cell)) {
+      if (selected !== null) placeCard(selected, cell);
+    } else if (battle.takeBack('a', cell)) {
+      select(battle.sides.a.hand.length - 1);
     }
-    const action = selected && kind && actionsFor(selected, kind).find((a) => a.kind !== 'swap' && a.target === key);
-    if (action) void perform(action);
   }
 
-  function prompt(): void {
-    render();
-    const name = nameOf(getFighter(state, selected!));
-    say(
-      kind
-        ? `${name} ist bereit: Wähle ein Ziel oder einen anderen Zombie.`
-        : `${name} steht hinten und muss erst nach vorne.`,
-    );
+  function placeCard(index: number, cell: Cell): void {
+    if (!battle.place('a', index, cell)) return;
+    select(Math.min(index, battle.sides.a.hand.length - 1));
   }
 
-  // --- Anzeige ---
+  function tileAt(x: number, y: number) {
+    const view = document.elementsFromPoint(x, y).find((e) => e.classList.contains('tile'));
+    return tiles.find((tile) => tile.view === view) ?? null;
+  }
 
-  function moveOf(key: string, k: 'basic' | 'special'): Move {
-    return UNITS[getFighter(state, key).unit][k];
+  const hand = find('.hand');
+  hand.addEventListener('pointerdown', (event) => {
+    const card = (event.target as Element).closest<HTMLElement>('[data-card]');
+    if (!card) return;
+    const index = Number(card.dataset.card);
+    drag = { index, startX: event.clientX, startY: event.clientY, moved: false };
+    hand.setPointerCapture(event.pointerId);
+    select(index);
+  });
+  hand.addEventListener('pointermove', (event) => {
+    if (!drag) return;
+    drag.moved ||= Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 8;
+    if (!drag.moved) return;
+    const tile = tileAt(event.clientX, event.clientY);
+    hover(tile);
+    const image = find<HTMLImageElement>('.dragged');
+    // Über einem freien Feld zeigt schon die 3D-Vorschau, was passiert.
+    image.hidden = !!ghost;
+    image.src = world.portrait(battle.sides.a.hand[drag.index] ?? 'schlurfer');
+    image.style.transform = `translate(${event.clientX}px, ${event.clientY}px) translate(-50%, -70%)`;
+  });
+  const endDrag = (event: PointerEvent) => {
+    if (drag?.moved && event.type === 'pointerup') {
+      const tile = tileAt(event.clientX, event.clientY);
+      if (tile?.side === 'a') placeCard(drag.index, tile.cell);
+    }
+    if (drag?.moved) hover(null);
+    drag = null;
+    find('.dragged').hidden = true;
+  };
+  hand.addEventListener('pointerup', endDrag);
+  hand.addEventListener('pointercancel', endDrag);
+  // Tastatur: Leertaste oder Eingabe auf einer Karte löst nur click aus.
+  hand.addEventListener('click', (event) => {
+    const card = (event.target as Element).closest<HTMLElement>('[data-card]');
+    if (card) select(Number(card.dataset.card));
+  });
+
+  find('[data-leave]').addEventListener('click', leave);
+  find('[data-rules]').addEventListener('click', openRules);
+  find('[data-start]').addEventListener('click', () => battle.start());
+  find('[data-auto]').addEventListener('click', () => {
+    // Tanks zuerst, dann finden Schützen den Platz dahinter.
+    const { hand: cards } = battle.sides.a;
+    for (const wantsTank of [true, false]) {
+      for (let i = cards.length - 1; i >= 0; i--) {
+        if (!!UNITS[cards[i]].shieldsBehind !== wantsTank) continue;
+        const cell = suggestCell(battle, 'a', cards[i]);
+        if (cell) battle.place('a', i, cell);
+      }
+    }
+    select(0);
+  });
+  find('[data-speed]').addEventListener('click', (event) => {
+    fast = !fast;
+    stage.speed = fast ? 2 : 1;
+    (event.currentTarget as HTMLElement).setAttribute('aria-pressed', String(fast));
+  });
+
+  function leave(): void {
+    for (const view of views.values()) view.figure.dispose();
+    ghost?.figure.dispose();
+    go('base');
+  }
+
+  // --- Bild für Bild ---
+
+  field.reset();
+  stage.speed = fast ? 2 : 1;
+  stage.show(field, frame);
+  // Felder nach der Kamerafahrt neu ausmessen.
+  void stage.zoom(1.25, 1, 900).then(() => (boardSize = ''));
+  say(`${level.name}: Zieh deine Zombies aufs Feld.`);
+  select(0);
+  return root;
+
+  function frame(dt: number, time: number): void {
+    leftover += dt;
+    while (leftover >= STEP) {
+      leftover -= STEP;
+      opponent.step();
+      battle.step();
+    }
+    for (const event of battle.takeEvents()) react(event);
+    layoutTiles();
+    renderFighters(dt, time);
+    renderHud();
+  }
+
+  function renderFighters(dt: number, time: number): void {
+    const alive = new Set<number>();
+    for (const fighter of battle.fighters) {
+      alive.add(fighter.id);
+      const view = views.get(fighter.id) ?? addView(fighter);
+      const { root: body } = view.figure;
+      const goal = toWorld(fighter.x, fighter.y);
+      body.position.lerp(goal, 1 - Math.exp(-16 * dt));
+      const target = battle.get(fighter.target);
+      if (target) {
+        const to = toWorld(target.x, target.y);
+        turnTo(body, Math.atan2(to.x - body.position.x, to.z - body.position.z), dt);
+      }
+      const { figure } = view;
+      figure.walking += ((fighter.moving ? 1 : 0) - figure.walking) * Math.min(1, dt * 10);
+      if (fighter.taunting > 0) figure.puff = 1;
+      figure.update(dt, time);
+      renderBar(fighter, view);
+    }
+    for (const [id, view] of views) {
+      // Zurückgenommen beim Aufstellen. Gefallene räumt schon ihr Ereignis ab.
+      if (!alive.has(id)) removeView(id, view);
+    }
+    if (ghost) ghost.figure.update(dt, time);
+  }
+
+  function addView(fighter: Fighter): View {
+    const figure = new Figure(fighter.type);
+    figure.root.scale.setScalar(FIGURE_SCALE);
+    figure.root.position.copy(toWorld(fighter.x, fighter.y));
+    figure.root.rotation.y = fighter.side === 'a' ? Math.PI : 0;
+    const bar = html(`<div class="bar side-${fighter.side}"><i class="hp"></i><i class="charge"></i></div>`);
+    field.actors.add(figure.root);
+    find('.bars').append(bar);
+    const view = { figure, bar, shown: '' };
+    views.set(fighter.id, view);
+    return view;
+  }
+
+  function removeView(id: number, view: View): void {
+    view.figure.dispose();
+    view.bar.remove();
+    views.delete(id);
+  }
+
+  function renderBar(fighter: Fighter, view: View): void {
+    const head = view.figure.root.position.clone();
+    head.y = 1.55;
+    const { x, y } = stage.project(head);
+    view.bar.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+    const special = UNITS[fighter.type].special;
+    const hp = Math.round((fighter.hp / fighter.maxHp) * 100);
+    const charge = special ? Math.min(100, Math.round((fighter.charge / special.charge) * 100)) : 0;
+    const states = `${fighter.poison ? ' poisoned' : ''}${fighter.marked ? ' marked' : ''}${fighter.stun > 0 ? ' stunned' : ''}`;
+    const shown = `${hp}|${charge}|${states}`;
+    if (shown === view.shown) return;
+    view.shown = shown;
+    view.bar.className = `bar side-${fighter.side}${states}`;
+    (view.bar.children[0] as HTMLElement).style.transform = `scaleX(${hp / 100})`;
+    (view.bar.children[1] as HTMLElement).style.transform = `scaleX(${charge / 100})`;
+  }
+
+  function renderHud(): void {
+    if (root.dataset.phase !== battle.phase) root.dataset.phase = battle.phase;
+    const { a, b } = battle.sides;
+    const standing = (side: Side) => battle.fighters.filter((f) => f.side === side).length;
+    setText('.own', `Du: ${standing('a') + battle.remaining('a')}`);
+    setText('.enemy', `Gegner: ${standing('b') + battle.remaining('b')}`);
+    if (battle.phase === 'setup') {
+      setText('[data-start]', `Kampf starten (${Math.ceil(RULES.setupSeconds - battle.time)})`);
+    }
+    const alarm = find('.alarm');
+    alarm.hidden = battle.phase !== 'fight' || a.empty === 0;
+    if (!alarm.hidden) {
+      setText('.alarm', `Dein Feld ist leer! ${a.hand.length ? 'Setz nach' : 'Gleich vorbei'}: ${Math.ceil(RULES.emptySeconds - a.empty)}`);
+    }
+    // Nachschub als Balken neben der Hand.
+    const full = a.hand.length >= HAND_SIZE;
+    const progress = a.refillTotal && !full ? 1 - a.refill / a.refillTotal : 0;
+    find('.supply span').style.transform = `scaleY(${a.pile.length ? progress.toFixed(3) : 0})`;
+    setText('.supply b', a.pile.length ? `${full ? 'Hand voll' : 'Nachschub'}\n${a.pile.length} warten` : 'Kein\nNachschub');
+    const cards = a.hand.join();
+    if (cards !== handShown) {
+      if (selected === null && a.hand.length) selected = 0;
+      renderHand();
+      paintTiles();
+    }
+    if (b.empty > 0 && battle.phase === 'fight') say('Das Feld des Gegners ist leer!');
+  }
+
+  function setText(selector: string, text: string): void {
+    const view = find(selector);
+    if (view.textContent !== text) view.textContent = text;
+  }
+
+  function renderHand(): void {
+    const cards = battle.sides.a.hand;
+    handShown = cards.join();
+    hand.innerHTML = Array.from({ length: HAND_SIZE }, (_, i) => {
+      const unit = cards[i];
+      if (!unit) return '<div class="slot"></div>';
+      return `<button class="slot unit${i === selected ? ' selected' : ''}" type="button" data-card="${i}" aria-pressed="${i === selected}">
+        <img src="${world.portrait(unit)}" alt="" draggable="false" /><b>${UNITS[unit].name}</b><span>${UNITS[unit].role}</span></button>`;
+    }).join('');
+  }
+
+  /** Felder leuchten nur, wenn man sie braucht: unter der Maus oder mit gewählter Karte. */
+  function paintTiles(): void {
+    const unit = selected === null ? null : battle.sides.a.hand[selected];
+    let wanted: { unit: UnitId; cell: Cell } | null = null;
+    for (const { side, cell } of tiles) {
+      const here = hovered?.side === side && hovered.cell.row === cell.row && hovered.cell.col === cell.col;
+      let look: TileLook = 'none';
+      if (side === 'b') look = here ? 'enemy' : 'none';
+      else if (here) {
+        look = battle.isFree('a', cell) || battle.phase === 'setup' ? 'hover' : 'blocked';
+        if (unit && battle.isFree('a', cell)) wanted = { unit, cell };
+      } else if (unit && (battle.phase === 'setup' || drag)) look = 'hint';
+      field.lookAt(tileKey(side, cell), look);
+    }
+    if (ghost && ghost.unit !== wanted?.unit) {
+      ghost.figure.dispose();
+      ghost = null;
+    }
+    if (!wanted) return;
+    if (!ghost) {
+      ghost = { figure: new Figure(wanted.unit), unit: wanted.unit };
+      ghost.figure.makeGhost();
+      ghost.figure.root.scale.setScalar(FIGURE_SCALE);
+      ghost.figure.root.rotation.y = Math.PI;
+      field.actors.add(ghost.figure.root);
+    }
+    ghost.figure.root.position.copy(field.cellPosition('a', wanted.cell));
   }
 
   function say(text: string): void {
-    find('.message').textContent = text;
+    setText('.message', text);
   }
 
-  function render(): void {
-    root.dataset.phase = state.winner ? 'over' : busy ? 'busy' : 'player';
-    const left = RULES.sunriseRound - state.round;
-    find('.round').textContent =
-      `Runde ${state.round}` + (left <= 0 ? ' · Die Sonne brennt!' : left <= 2 ? ' · Bald geht die Sonne auf' : '');
-    find('.stage').classList.toggle('sunrise', left <= 0);
+  // --- Ereignisse aus dem Kampf sichtbar machen ---
 
-    const targets = new Map<string, string>();
-    if (!busy && selected && kind) {
-      for (const action of actionsFor(selected, kind)) {
-        if (action.kind !== 'swap') targets.set(action.target, previewText(action));
-      }
-    }
-
-    for (const fighter of state.fighters) {
-      const view = views.get(fighter.key)!;
-      const { hp: maxHp } = UNITS[fighter.unit];
-      const dead = fighter.hp <= 0;
-      const target = targets.get(fighter.key);
-      view.dataset.row = fighter.row;
-      view.classList.toggle('dead', dead);
-      view.classList.toggle('acted', fighter.acted && !dead);
-      view.classList.toggle('ready', !busy && fighter.side === PLAYER && !fighter.acted && !dead);
-      view.classList.toggle('selected', !busy && fighter.key === selected);
-      view.classList.toggle('target', target !== undefined);
-      view.classList.toggle('guarding', fighter.guarding);
-      const states = [
-        fighter.poison ? `<i class="poison">Gift ${fighter.poison}</i>` : '',
-        fighter.marked ? '<i class="marked">Markiert</i>' : '',
-        fighter.guarding ? '<i class="guard">Schützt</i>' : '',
-      ].join('');
-      view.querySelector('.states')!.innerHTML = states;
-      view.querySelector('.pips')!.innerHTML = chargePips(fighter.charge, RULES.maxCharge);
-      view.querySelector<HTMLElement>('.hp span')!.style.width = `${(fighter.hp / maxHp) * 100}%`;
-      view.querySelector('.hp b')!.textContent = String(fighter.hp);
-      view.querySelector('.preview')!.textContent = target ?? '';
-      view.setAttribute(
-        'aria-label',
-        `${nameOf(fighter)}, ${fighter.side === PLAYER ? 'dein Zombie' : 'Gegner'}, ` +
-          `${dead ? 'besiegt' : `${fighter.hp} von ${maxHp} Leben, ${fighter.charge} Ladungen`}`,
-      );
-      view.setAttribute('aria-disabled', String(dead || busy));
-    }
-    renderActions();
-  }
-
-  function renderActions(): void {
-    const fighter = !busy && selected ? getFighter(state, selected) : null;
-    find('.actions').classList.toggle('waiting', !fighter);
-    find('.active').innerHTML = fighter
-      ? `<b>${nameOf(fighter)}</b><span>${UNITS[fighter.unit].role}</span>
-         <span class="pips" aria-label="${fighter.charge} Ladungen">${chargePips(fighter.charge, RULES.maxCharge)}</span>`
-      : '<span>Gleich bist du dran</span>';
-    for (const k of KINDS) {
-      const button = find<HTMLButtonElement>(`[data-kind="${k}"]`);
-      button.disabled = !fighter || !actionsFor(fighter.key, k).length;
-      button.classList.toggle('chosen', !!fighter && kind === k);
-      if (!fighter) {
-        button.innerHTML = '';
-      } else if (k === 'swap') {
-        const front = fighter.row === 'front';
-        button.innerHTML = `<b>${front ? 'Nach hinten' : 'Nach vorne'}</b><span>${
-          front ? 'In Deckung gehen, bringt keine Ladung' : 'In die erste Reihe, bringt keine Ladung'
-        }</span>`;
-      } else {
-        const move = UNITS[fighter.unit][k];
-        const missing = move.cost - fighter.charge;
-        const note =
-          missing > 0
-            ? `Noch ${missing} ${missing === 1 ? 'Ladung' : 'Ladungen'}: `
-            : move.target === 'melee' && fighter.row === 'back'
-              ? 'Geht nur von vorne: '
-              : '';
-        button.innerHTML = `<b>${move.name}${
-          move.cost ? `<span class="pips">${chargePips(fighter.charge, move.cost)}</span>` : ''
-        }</b><span>${note}${describeMove(move)}${move.cost ? '' : ', +1 Ladung'}</span>`;
-      }
-    }
-  }
-
-  /** Rechnet den Zug probeweise durch, damit die Vorschau immer stimmt. */
-  function previewText(action: Action & { target: string }): string {
-    const events = applyAction(state, action).steps.map((step) => step.event);
-    const intercept = events.find((e) => e.type === 'intercept');
-    const hitKey = intercept?.type === 'intercept' ? intercept.fighter : action.target;
-    const hit = events.find((e) => e.type === 'damage' && e.cause === 'attack' && e.fighter === hitKey);
-    const amount = hit?.type === 'damage' ? hit.amount : 0;
-    if (intercept) return `${nameOf(getFighter(state, hitKey))} fängt ab: −${amount}`;
-    return amount >= getFighter(state, hitKey).hp ? `−${amount} besiegt` : `−${amount}`;
-  }
-
-  function showResult(): void {
-    render();
-    const won = state.winner === PLAYER;
-    const title = state.winner === 'draw' ? 'Unentschieden' : won ? 'Sieg!' : 'Niederlage';
-    say(title);
-    const result = find('.result');
-    result.innerHTML = `
-      <div>
-        <h2>${title}</h2>
-        <p>${
-          state.winner === 'draw'
-            ? 'Am Ende stand niemand mehr.'
-            : won
-              ? `${playerDeck.name} überlebt nach ${state.round} Runden.`
-              : `Tipp für die Kombo „${playerDeck.combo.name}“: ${playerDeck.combo.steps[0]} ${playerDeck.combo.steps[1]}`
-        }</p>
-        <button class="play" type="button" data-again>Nochmal</button>
-        <button class="small" type="button" data-change>Andere Bande</button>
-      </div>`;
-    result.hidden = false;
-    find('[data-again]').addEventListener('click', () => leave('battle'));
-    find('[data-change]').addEventListener('click', () => leave('teamSelect'));
-    find('[data-again]').focus();
-  }
-
-  // --- Animation ---
-
-  function wait(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, fast ? ms / 2 : ms));
-  }
-
-  function animate(element: Element, frames: Keyframe[], duration: number): Promise<unknown> {
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (calm) return wait(duration / 2);
-    // Läuft der Tab im Hintergrund, darf der Kampf nicht an einer Animation hängen bleiben.
-    const animation = element.animate(frames, {
-      duration: fast ? duration / 2 : duration,
-      easing: 'ease-in-out',
-    });
-    return Promise.race([animation.finished.catch(() => {}), wait(duration + 200)]);
-  }
-
-  function bodyOf(key: string): Element {
-    return views.get(key)!.querySelector('.body')!;
-  }
-
-  function middleOf(key: string) {
-    const box = bodyOf(key).getBoundingClientRect();
-    return { x: box.left + box.width / 2, y: box.top + box.height / 2, width: box.width };
-  }
-
-  async function play({ event, state: now }: Step): Promise<void> {
+  function react(event: SimEvent): void {
     switch (event.type) {
-      case 'move': {
-        const actor = getFighter(now, event.actor);
-        const move = UNITS[actor.unit][event.kind];
-        const target = getFighter(now, event.targets[0]);
-        say(`${nameOf(actor)}: ${move.name}` + (target === actor ? '' : ` auf ${nameOf(target)}`));
-        const lead = actor.side === 'a' ? 1 : -1;
-        if (move.target === 'self') {
-          await animate(bodyOf(actor.key), [{}, { transform: 'scale(1.2, 1.1)' }, {}], 500);
-        } else if (move.target === 'any') {
-          await animate(bodyOf(actor.key), [{}, { transform: `translateX(${-lead * 12}%) rotate(${-lead * 6}deg)` }, {}], 350);
-          await shoot(actor.key, target.key);
-        } else {
-          const from = middleOf(actor.key);
-          const to = middleOf(target.key);
-          const stop = to.x - from.x - lead * from.width * 0.6;
-          const there = `translate(${stop}px, ${to.y - from.y}px)`;
-          await animate(
-            bodyOf(actor.key),
-            [{}, { transform: `translateX(${-lead * 10}%)`, offset: 0.25 }, { transform: there, offset: 0.6 }, { transform: there, offset: 0.7 }, {}],
-            750,
-          );
-          if (move.target === 'row') find('.stage').animate([{ filter: 'brightness(2.2)' }, {}], 400);
+      case 'spawn': {
+        const fighter = battle.get(event.fighter);
+        if (!fighter) return;
+        const { figure } = views.get(fighter.id) ?? addView(fighter);
+        field.burst(figure.root.position.clone().setY(0.1), 0xa08a66, 7, 0.7);
+        void stage.tween(260, (t) => {
+          const bounce = 1 + Math.sin(t * Math.PI) * 0.25;
+          figure.root.scale.setScalar(FIGURE_SCALE * (0.3 + 0.7 * t) * bounce);
+        });
+        break;
+      }
+      case 'attack': {
+        const view = views.get(event.fighter);
+        const target = views.get(event.target);
+        if (!view) return;
+        view.figure.strike();
+        if (event.ranged && target) shoot(view, target, event.fighter);
+        break;
+      }
+      case 'special':
+        special(event.fighter, event.target);
+        break;
+      case 'burrow': {
+        const view = views.get(event.fighter);
+        const fighter = battle.get(event.fighter);
+        if (!view || !fighter) return;
+        field.burst(toWorld(event.fromX, event.fromY), 0x6fa8b8, 12, 1);
+        view.figure.root.position.copy(toWorld(fighter.x, fighter.y));
+        field.burst(view.figure.root.position, 0x6fa8b8, 12, 1);
+        break;
+      }
+      case 'hurt': {
+        const view = views.get(event.fighter);
+        if (!view) return;
+        if (event.cause === 'poison') {
+          field.burst(chest(view), 0x9be84a, 1, 0.4);
+          return;
         }
+        view.figure.flash = 1;
+        number(view, Math.round(event.amount), event.cause === 'blast' || event.amount >= 25);
         break;
       }
-      case 'swap':
-        say(`${nameOf(getFighter(now, event.actor))} geht nach ${event.row === 'front' ? 'vorne' : 'hinten'}.`);
-        await wait(500);
-        break;
-      case 'intercept':
-        say(`${nameOf(getFighter(now, event.fighter))} fängt den Angriff ab!`);
-        await animate(bodyOf(event.fighter), [{}, { transform: 'scale(1.15)' }, {}], 350);
-        break;
-      case 'damage': {
-        if (event.cause === 'poison') say('Das Gift wirkt.');
-        if (event.cause === 'sun') say('Die Sonne verbrennt alle!');
-        const number = html(`<span class="number ${event.cause}">−${event.amount}</span>`);
-        views.get(event.fighter)!.append(number);
-        setTimeout(() => number.remove(), 1000);
-        await animate(
-          bodyOf(event.fighter),
-          [{}, { transform: 'translateX(-6%)', filter: 'brightness(2.5)' }, { transform: 'translateX(5%)' }, {}],
-          350,
-        );
+      case 'death': {
+        const view = views.get(event.fighter);
+        if (!view) return;
+        views.delete(event.fighter);
+        view.bar.remove();
+        void fall(view.figure);
         break;
       }
-      case 'death':
-        say(`${nameOf(getFighter(now, event.fighter))} ist besiegt.`);
-        await wait(550);
-        break;
-      case 'round':
-        say(`Runde ${event.round}`);
-        await wait(600);
+      case 'start':
+        say('Los! Setz nach, sobald Karten nachrücken.');
+        paintTiles();
         break;
       case 'end':
-        await wait(500);
+        void finish(event.winner);
     }
   }
 
-  async function shoot(fromKey: string, toKey: string): Promise<void> {
-    const stage = find('.stage').getBoundingClientRect();
-    const from = middleOf(fromKey);
-    const to = middleOf(toKey);
-    const shot = html(`<span class="shot" data-unit="${getFighter(state, fromKey).unit}"></span>`);
-    shot.style.left = `${from.x - stage.left}px`;
-    shot.style.top = `${from.y - stage.top}px`;
-    find('.stage').append(shot);
-    const dx = to.x - from.x;
-    const dy = to.y - from.y;
-    await animate(
-      shot,
-      [{}, { transform: `translate(${dx / 2}px, ${dy / 2 - 40}px)` }, { transform: `translate(${dx}px, ${dy}px)` }],
-      320,
-    );
-    shot.remove();
+  function chest(view: View): Vector3 {
+    return view.figure.root.position.clone().setY(0.75);
   }
-};
+
+  function shoot(from: View, to: View, id: number): void {
+    const type = battle.get(id)?.type;
+    const color = (type && SHOTS[type]) ?? 0xffffff;
+    void field.shoot(chest(from), chest(to), color, type === 'siffer' ? 0.9 : 0.1, type === 'siffer' ? 300 : 160);
+  }
+
+  function special(id: number, targetId: number | null): void {
+    const view = views.get(id);
+    if (!view) return;
+    const fighter = battle.get(id);
+    const target = targetId === null ? undefined : views.get(targetId);
+    const type = fighter?.type ?? 'blindgaenger'; // nur er ist nach seinem Special schon weg
+    label(view, UNITS[type].special!.name);
+    switch (UNITS[type].special!.id) {
+      case 'ignite':
+        void field.explode(chest(view));
+        break;
+      case 'taunt':
+        field.burst(chest(view), 0xffb347, 16, 1.2);
+        break;
+      case 'rage':
+        view.figure.strike();
+        if (target) field.burst(chest(target), 0xff7a42, 14, 1.3);
+        stage.rumble(0.08);
+        break;
+      default:
+        view.figure.strike();
+        if (target) shoot(view, target, id);
+    }
+  }
+
+  function number(view: View, amount: number, big: boolean): void {
+    float(view, String(amount), big ? 'number big' : 'number');
+  }
+
+  function label(view: View, text: string): void {
+    float(view, text, 'number label');
+  }
+
+  function float(view: View, text: string, className: string): void {
+    const { x, y } = stage.project(chest(view));
+    const node = html(`<span class="${className}"></span>`);
+    node.textContent = text;
+    node.style.left = `${x + (Math.random() - 0.5) * 18}px`;
+    node.style.top = `${y}px`;
+    node.addEventListener('animationend', () => node.remove());
+    find('.bars').append(node);
+  }
+
+  async function fall(figure: Figure): Promise<void> {
+    field.burst(figure.root.position.clone().setY(0.3), 0x8a7a5a, 8, 0.8);
+    await stage.tween(420, (t) => {
+      figure.fallen = t * t;
+      figure.update(0, 0);
+    });
+    await stage.tween(500, (t) => figure.root.position.setY(-t * 0.8));
+    figure.dispose();
+  }
+
+  async function finish(winner: Side | 'draw'): Promise<void> {
+    const won = winner === 'a';
+    const reward = won ? recordWin(save, game.level) : null;
+    if (won) storeSave(game.storage, save);
+    say('');
+    await stage.wait(1100);
+    const next = won && game.level + 1 < LEVELS.length;
+    const result = find('.result');
+    result.innerHTML = `
+      <div class="panel">
+        <h2>${won ? 'Sieg!' : winner === 'draw' ? 'Unentschieden' : 'Überrannt!'}</h2>
+        ${reward ? `<img class="face" src="${world.portrait(reward)}" alt="" /><p><b>${UNITS[reward].name}</b> schließt sich dir an und steckt schon in deinem Deck.</p><p>${UNITS[reward].text}</p>` : ''}
+        ${!won ? '<p>Tipp: Starke Zombies nach vorne, Schützen dahinter. Halt immer eine Karte zurück, falls dein Feld leer wird.</p>' : ''}
+        ${won && !next ? '<p>Du hast alle Level geschafft. Die ersten Bosse kommen als Nächstes.</p>' : ''}
+        <button class="button big" type="button" data-again>${next ? 'Nächstes Level' : 'Nochmal'}</button>
+        <button class="button" type="button" data-home>Zur Basis</button>
+      </div>`;
+    result.hidden = false;
+    find('[data-home]').addEventListener('click', leave);
+    find('[data-again]').addEventListener('click', () => {
+      if (next) game.level += 1;
+      for (const view of views.values()) view.figure.dispose();
+      go('battle');
+    });
+    find('[data-again]').focus();
+  }
+}

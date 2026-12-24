@@ -1,111 +1,162 @@
-/**
- * Alle Zombies als reine Daten. Kein Kampfmodus und keine Grafik:
- * Rundenkampf und späterer Automodus lesen dieselben Einträge.
- */
-export type Row = 'front' | 'back';
+/** Alle Zombies als reine Daten. Regeln stehen in battle/, Aussehen in world/figures.ts. */
 export type UnitId =
-  | 'siffer'
-  | 'schlammwanst'
-  | 'rohrkriecher'
+  | 'schlurfer'
   | 'grabenbrecher'
+  | 'schlammwanst'
+  | 'siffer'
   | 'knochenschuetze'
+  | 'rohrkriecher'
   | 'blindgaenger';
 
-export interface Move {
-  name: string;
-  /** Ladungen, die der Move verbraucht. Basisangriffe kosten 0. */
-  cost: number;
-  /** melee: nur von vorne und nur auf die vorderste Reihe. any: jedes Ziel. row: ganze Reihe. */
-  target: 'melee' | 'any' | 'row' | 'self';
-  damage?: number;
-  /** Zusatzschaden je Gift, das schon auf dem Ziel liegt. */
-  damagePerPoison?: number;
-  poison?: number;
-  marks?: boolean;
-  /** Fängt bis zum eigenen nächsten Zug Einzelangriffe auf das Team ab. */
-  guards?: boolean;
-  /** Der Zombie opfert sich dabei. */
-  sacrifice?: boolean;
-}
+export type SpecialId = 'rage' | 'taunt' | 'bile' | 'crosshair' | 'burrow' | 'ignite';
 
-export interface Unit {
-  id: UnitId;
+export interface UnitType {
   name: string;
   role: string;
   hp: number;
-  homeRow: Row;
-  basic: Move;
-  special: Move;
+  damage: number;
+  /** Sekunden zwischen zwei Angriffen. */
+  interval: number;
+  /** Reichweite in Feldern. */
+  range: number;
+  /** Felder pro Sekunde, 0 = bleibt stehen. */
+  speed: number;
+  /** Platz, den er braucht, als Radius in Feldern. */
+  radius: number;
+  /** Gift, das jeder normale Angriff auflegt. */
+  poison?: number;
+  /** Passiv: Wer direkt hinter ihm steht, kann nicht einzeln angegriffen werden. */
+  shieldsBehind?: boolean;
+  special?: {
+    id: SpecialId;
+    name: string;
+    text: string;
+    /** So viele eigene Angriffe laden ihn auf. */
+    charge: number;
+    /** Ist gleich beim Betreten des Felds bereit. */
+    ready?: boolean;
+  };
+  /** Sekunden, bis der nächste Zombie nachrückt, wenn dieser gezogen wird. */
+  cooldown: number;
+  text: string;
 }
 
-export const UNITS: Record<UnitId, Unit> = {
-  siffer: {
-    id: 'siffer',
-    name: 'Siffer',
-    role: 'Gift',
-    hp: 34,
-    homeRow: 'back',
-    basic: { name: 'Rotzspucke', cost: 0, target: 'any', damage: 4, poison: 1 },
-    special: { name: 'Gallenwurf', cost: 2, target: 'any', damage: 4, poison: 3 },
-  },
-  schlammwanst: {
-    id: 'schlammwanst',
-    name: 'Schlammwanst',
-    role: 'Tank',
-    hp: 60,
-    homeRow: 'front',
-    basic: { name: 'Bauchklatscher', cost: 0, target: 'melee', damage: 6 },
-    special: { name: 'Breitmachen', cost: 2, target: 'self', guards: true },
-  },
-  rohrkriecher: {
-    id: 'rohrkriecher',
-    name: 'Rohrkriecher',
-    role: 'Schleicher',
-    hp: 42,
-    homeRow: 'front',
-    basic: { name: 'Krallenhieb', cost: 0, target: 'melee', damage: 8 },
-    special: { name: 'Aus dem Gully', cost: 2, target: 'any', damage: 12, damagePerPoison: 4 },
+export const UNITS: Record<UnitId, UnitType> = {
+  schlurfer: {
+    name: 'Schlurfer',
+    role: 'Fußvolk',
+    text: 'Einfach und schwach, aber davon hast du immer genug.',
+    hp: 70,
+    damage: 7,
+    interval: 1.1,
+    range: 0.75,
+    speed: 0.85,
+    radius: 0.27,
+    cooldown: 3,
   },
   grabenbrecher: {
-    id: 'grabenbrecher',
     name: 'Grabenbrecher',
     role: 'Krieger',
-    hp: 46,
-    homeRow: 'front',
-    basic: { name: 'Spatenhieb', cost: 0, target: 'melee', damage: 9 },
-    special: { name: 'Sturmlauf', cost: 2, target: 'melee', damage: 18 },
+    text: 'Haut vorne alles klein.',
+    hp: 160,
+    damage: 14,
+    interval: 1.1,
+    range: 0.85,
+    speed: 0.95,
+    radius: 0.32,
+    cooldown: 5,
+    special: { id: 'rage', name: 'Sturmlauf', text: 'Schwerer Treffer, der das Ziel kurz betäubt.', charge: 3 },
+  },
+  schlammwanst: {
+    name: 'Schlammwanst',
+    role: 'Tank',
+    text: 'Wer direkt hinter ihm steht, kann nicht einzeln angegriffen werden.',
+    hp: 315,
+    damage: 9,
+    interval: 1.4,
+    range: 0.9,
+    speed: 0.6,
+    radius: 0.42,
+    cooldown: 6,
+    shieldsBehind: true,
+    special: { id: 'taunt', name: 'Breitmachen', text: 'Zieht 4 Sekunden lang alle Gegner in der Nähe auf sich.', charge: 3 },
+  },
+  siffer: {
+    name: 'Siffer',
+    role: 'Gift',
+    text: 'Spuckt aus der Ferne. Jeder Treffer vergiftet.',
+    hp: 85,
+    damage: 5,
+    interval: 1.3,
+    range: 3,
+    speed: 0.75,
+    radius: 0.3,
+    cooldown: 5,
+    poison: 1,
+    special: { id: 'bile', name: 'Gallenwurf', text: 'Legt auf einen Schlag viel Gift auf ein Ziel.', charge: 3 },
   },
   knochenschuetze: {
-    id: 'knochenschuetze',
     name: 'Knochenschütze',
     role: 'Schütze',
-    hp: 32,
-    homeRow: 'back',
-    basic: { name: 'Knochensplitter', cost: 0, target: 'any', damage: 7 },
-    special: { name: 'Fadenkreuz', cost: 2, target: 'any', damage: 9, marks: true },
+    text: 'Trifft von weit hinten. Braucht jemanden vor sich.',
+    hp: 80,
+    damage: 13,
+    interval: 1.6,
+    range: 4.2,
+    speed: 0.7,
+    radius: 0.28,
+    cooldown: 5,
+    special: { id: 'crosshair', name: 'Fadenkreuz', text: 'Trifft über das ganze Feld und markiert: Der nächste Treffer macht 50 % mehr Schaden.', charge: 3 },
+  },
+  rohrkriecher: {
+    name: 'Rohrkriecher',
+    role: 'Schleicher',
+    text: 'Umgeht die Front und jagt die Hinteren.',
+    hp: 110,
+    damage: 13,
+    interval: 0.9,
+    range: 0.8,
+    speed: 1.15,
+    radius: 0.32,
+    cooldown: 5,
+    special: { id: 'burrow', name: 'Aus dem Gully', text: 'Taucht ab und hinter dem hintersten Zombie des Gegners wieder auf.', charge: 6, ready: true },
   },
   blindgaenger: {
-    id: 'blindgaenger',
     name: 'Blindgänger',
     role: 'Sprenger',
-    hp: 38,
-    homeRow: 'front',
-    basic: { name: 'Kopfstoß', cost: 0, target: 'melee', damage: 7 },
-    special: { name: 'Zündung', cost: 3, target: 'row', damage: 18, sacrifice: true },
+    text: 'Sprengt sich auch, wenn er fast am Ende ist.',
+    hp: 145,
+    damage: 9,
+    interval: 1.2,
+    range: 0.8,
+    speed: 0.9,
+    radius: 0.34,
+    cooldown: 6,
+    special: { id: 'ignite', name: 'Zündung', text: 'Opfert sich und trifft alle in der Nähe. Gift auf den Zielen geht mit hoch.', charge: 3 },
   },
 };
 
-/** Beschreibung aus den Werten, damit Text und Regel nie auseinanderlaufen. */
-export function describeMove(move: Move): string {
-  const parts: string[] = [];
-  if (move.sacrifice) parts.push('Opfert sich');
-  if (move.damage) {
-    parts.push(`${move.damage} Schaden${move.target === 'row' ? ' auf eine ganze Reihe' : ''}`);
-  }
-  if (move.damagePerPoison) parts.push(`+${move.damagePerPoison} je Gift auf dem Ziel`);
-  if (move.poison) parts.push(`${move.poison} Gift`);
-  if (move.marks) parts.push('markiert das Ziel');
-  if (move.guards) parts.push('Fängt Einzelangriffe aufs Team ab, nimmt nur halben Schaden');
-  if (move.target === 'any') parts.push('trifft auch hinten');
-  return parts.join(', ');
+export interface Combo {
+  name: string;
+  units: UnitId[];
+  text: string;
 }
+
+/** Kombos erklären, was zusammenpasst und warum. */
+export const COMBOS: Combo[] = [
+  {
+    name: 'Zeit schinden',
+    units: ['schlammwanst', 'siffer'],
+    text: 'Stell Siffer direkt hinter Schlammwanst. Der hält die Schläge aus, das Gift erledigt den Rest.',
+  },
+  {
+    name: 'Ziel und Feuer',
+    units: ['knochenschuetze', 'grabenbrecher'],
+    text: 'Knochenschütze markiert, Grabenbrecher schlägt mit 50 % mehr Schaden zu.',
+  },
+  {
+    name: 'Giftbombe',
+    units: ['siffer', 'blindgaenger'],
+    text: 'Erst vergiften, dann zünden: Die Explosion lässt alles Gift auf den Zielen sofort hochgehen.',
+  },
+];

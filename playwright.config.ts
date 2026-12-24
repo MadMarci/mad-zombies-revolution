@@ -3,12 +3,16 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: 'tests',
   forbidOnly: !!process.env.CI,
-  fullyParallel: true,
-  use: { baseURL: 'http://localhost:4173' },
+  timeout: 150_000,
+  // 3D ohne Grafikkarte braucht den ganzen Prozessor, darum nacheinander.
+  workers: 1,
+  use: {
+    baseURL: 'http://localhost:4173',
+    launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
+  },
   projects: [
-    { name: 'pc', use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 768 } } },
-    { name: 'handy-quer', use: devices['Pixel 7 landscape'] },
-    { name: 'handy-hoch', use: devices['Pixel 7'], testMatch: 'start.spec.ts' },
+    { name: 'pc', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 720 } } },
+    { name: 'handy-quer', use: { ...devices['Pixel 7 landscape'], deviceScaleFactor: 1 } },
   ],
   webServer: {
     command: 'npm run preview',
