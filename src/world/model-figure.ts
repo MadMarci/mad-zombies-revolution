@@ -1,6 +1,7 @@
 import {
   AnimationMixer,
   BackSide,
+  Bone,
   Group,
   LoopOnce,
   Mesh,
@@ -8,15 +9,19 @@ import {
   MeshStandardMaterial,
   SkinnedMesh,
   type AnimationAction,
+  Vector3,
   type MeshToonMaterial,
 } from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { ASH, Dissolve } from './dissolve';
 import type { Figure } from './figure';
 import type { Model } from './models';
 import { inkedMaterial } from './shapes';
 
 type Clip = 'idle' | 'walk' | 'attack' | 'special' | 'death';
 const OUTLINE = 0.02;
+/** So schnell geht eine abgebrochene Bewegung in die nächste über. */
+const FADE_SECONDS = 0.15;
 
 /** Figur aus einer GLB-Datei mit Skelett. Welche Animationen sie braucht, steht in models/README.md. */
 export class ModelFigure implements Figure {
@@ -28,12 +33,21 @@ export class ModelFigure implements Figure {
   private readonly clips: Partial<Record<Clip, AnimationAction>> = {};
   private readonly materials: MeshToonMaterial[] = [];
   private readonly outlines: Mesh[] = [];
+  private readonly ink = outlineMaterial();
+  private readonly melt: Dissolve;
   private flash = 0;
   /** Laufender Angriff oder Special. */
   private move: AnimationAction | null = null;
+  /** Abgebrochene Bewegung, die noch ausklingt. */
+  private old: AnimationAction | null = null;
+  private oldWeight = 0;
   private dying = false;
+  private readonly lastPlace = new Vector3();
+  private speed = 0;
 
-  constructor(model: Model) {
+  constructor(model: Model, readonly remains = ASH, private readonly stride = 0.8) {
+    this.melt = new Dissolve(remains.color);
+    this.melt.apply(this.ink);
     this.inner = new Group();
     this.inner.add(clone(model.scene));
     this.root.add(this.inner);
@@ -61,7 +75,7 @@ export class ModelFigure implements Figure {
     this.inner.traverse((o) => void (o instanceof Mesh && meshes.push(o)));
     for (const mesh of meshes) {
       const old = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as MeshStandardMaterial;
-      const material = inkedMaterial();
+      const material = this.melt.apply(inkedMaterial());
       material.map = old.map;
       material.color.copy(old.color);
       material.vertexColors = old.vertexColors;
@@ -75,8 +89,9 @@ export class ModelFigure implements Figure {
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.frustumCulled = false; // das Skelett bewegt sich aus der Ausgangsform heraus
       this.materials.push(material);
+      this.melt.shadow(mesh);
 
-      const ink = outlineMaterial();
+      const { ink } = this;
       const hull = mesh instanceof SkinnedMesh ? new SkinnedMesh(mesh.geometry, ink) : new Mesh(mesh.geometry, ink);
       if (mesh instanceof SkinnedMesh) (hull as SkinnedMesh).bind(mesh.skeleton, mesh.bindMatrix);
       hull.frustumCulled = false;
@@ -94,9 +109,15 @@ export class ModelFigure implements Figure {
   }
 
   private start(name: Clip): void {
-    if (this.dying) return;
-    this.move?.stop();
-    this.move = this.clips[name]?.reset().play() ?? null;
+    const next = this.clips[name];
+    if (this.dying || !next) return;
+    if (this.move && this.move !== next) {
+      this.old?.stop();
+      this.old = this.move;
+      this.oldWeight = this.move.getEffectiveWeight();
+    }
+    if (this.old === next) this.old = null;
+    this.move = next.reset().play();
   }
 
   hit(): void {
@@ -104,10 +125,25 @@ export class ModelFigure implements Figure {
   }
 
   die(): number {
+    this.start('death');
     this.dying = true;
-    this.move?.stop();
-    this.move = this.clips.death?.reset().play() ?? null;
-    return this.move?.getClip().duration ?? 0.4;
+    return this.clips.death?.getClip().duration ?? 0.4;
+  }
+
+  dissolve(amount: number): void {
+    this.melt.set(amount);
+  }
+
+  middle(): Vector3 {
+    const sum = new Vector3();
+    const at = new Vector3();
+    let bones = 0;
+    this.inner.traverse((o) => {
+      if (!(o instanceof Bone)) return;
+      sum.add(o.getWorldPosition(at));
+      bones++;
+    });
+    return bones ? sum.divideScalar(bones) : this.root.getWorldPosition(sum);
   }
 
   makeGhost(): void {
@@ -130,12 +166,23 @@ export class ModelFigure implements Figure {
     if (this.move) {
       const { time } = this.move;
       const left = this.move.getClip().duration - time;
-      weight = Math.min(1, 0.2 + time / 0.08, this.dying ? 1 : left / 0.12);
+      weight = Math.min(1, time / 0.08, this.dying ? 1 : left / 0.12);
       this.move.setEffectiveWeight(weight);
     }
-    const walk = this.clips.walk ? this.walking : 0;
-    this.clips.idle?.setEffectiveWeight((1 - weight) * (1 - walk));
-    this.clips.walk?.setEffectiveWeight((1 - weight) * walk);
+    let rest = 1 - weight;
+    if (this.old) {
+      this.oldWeight -= dt / FADE_SECONDS;
+      const share = Math.max(0, this.oldWeight) * rest;
+      this.old.setEffectiveWeight(share);
+      rest -= share;
+      if (this.oldWeight <= 0) {
+        this.old.stop();
+        this.old = null;
+      }
+    }
+    const walk = this.clips.walk ? Math.min(1, this.walking * 2) : 0;
+    this.clips.idle?.setEffectiveWeight(rest * (1 - walk));
+    this.clips.walk?.setEffectiveWeight(rest * walk).setEffectiveTimeScale(this.pace(dt));
     this.mixer.update(dt);
 
     this.inner.scale.setScalar(1 + this.puff * 0.2);
@@ -145,19 +192,30 @@ export class ModelFigure implements Figure {
     }
   }
 
+  /** `stride` ist das Tempo, zu dem walk in Originalgröße passt. Schritte passen zum echten Weg über den Boden, sonst rutschen die Füße. */
+  private pace(dt: number): number {
+    const { position, scale } = this.root;
+    if (dt > 0) {
+      const now = Math.min(3, position.distanceTo(this.lastPlace) / dt);
+      this.speed += (now - this.speed) * Math.min(1, dt * 8);
+      this.lastPlace.copy(position);
+    }
+    return Math.max(0.3, this.speed / (this.stride * scale.z));
+  }
+
   dispose(): void {
     this.root.removeFromParent();
     this.mixer.stopAllAction();
     for (const material of this.materials) material.dispose();
+    this.ink.dispose();
+    this.melt.dispose();
     this.inner.traverse((o) => void (o instanceof SkinnedMesh && o.skeleton.dispose()));
   }
 }
 
-let ink: MeshBasicMaterial | undefined;
 /** Schiebt die Rückseite entlang der Normalen nach außen, auch bei bewegtem Skelett. */
 function outlineMaterial(): MeshBasicMaterial {
-  if (ink) return ink;
-  ink = new MeshBasicMaterial({ color: 0x07080a, side: BackSide });
+  const ink = new MeshBasicMaterial({ color: 0x07080a, side: BackSide });
   ink.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace(
       '#include <project_vertex>',

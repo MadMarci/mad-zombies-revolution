@@ -181,3 +181,36 @@ test('auf leerem Feld kommt kein Nachschub, der das Ende immer wieder verschiebt
   expect(sim.sides.b.hand).toHaveLength(0);
   expect([sim.phase, sim.winner]).toEqual(['over', 'a']);
 });
+
+test('Schlot: Nahkämpfer verbrennen sich, Schützen nicht', () => {
+  const sim = duel([['schlot', 2, 0]], [['schlurfer', 2, 0], ['knochenschuetze', 2, 3]]);
+  of(sim, 'a', 'schlot').stun = 9;
+  run(sim, 2.5);
+  const [brawler, shooter] = [of(sim, 'b', 'schlurfer'), of(sim, 'b', 'knochenschuetze')];
+  expect(brawler.hp).toBeLessThan(brawler.maxHp);
+  expect(shooter.hp).toBe(shooter.maxHp);
+});
+
+test('Schlots Ausbruch trifft alle in der Nähe, danach verbrennen nur Gegner auf der Glut', () => {
+  const sim = duel([['schlot', 2, 0], ['schlurfer', 3, 0]], [['schlammwanst', 2, 0], ['siffer', 0, 3]]);
+  const schlot = of(sim, 'a', 'schlot');
+  schlot.y = 0;
+  schlot.charge = 3;
+  schlot.wait = 0;
+  for (const f of sim.fighters) if (f !== schlot) f.stun = 99;
+  sim.step();
+  const [tank, far, mate] = [of(sim, 'b', 'schlammwanst'), of(sim, 'b', 'siffer'), of(sim, 'a', 'schlurfer')];
+  expect(tank.maxHp - tank.hp).toBe(RULES.eruptionDamage);
+  schlot.stun = 99;
+  run(sim, RULES.emberSeconds + 2);
+  expect(tank.maxHp - tank.hp).toBeCloseTo(RULES.eruptionDamage + RULES.emberSeconds * RULES.emberPerSecond);
+  expect([far.hp, mate.hp]).toEqual([far.maxHp, mate.maxHp]);
+});
+
+test('Special-Zombie: einmal im Deck und immer auf der Starthand', () => {
+  const deck = setCopies({ siffer: 5 }, 'schlot', 5);
+  expect(deck.schlot).toBe(1);
+  for (let seed = 1; seed < 20; seed++) {
+    expect(new Battle({ units: buildArmy(deck) }, { units: [] }, seed).sides.a.hand).toContain('schlot');
+  }
+});

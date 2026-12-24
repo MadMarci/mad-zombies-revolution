@@ -26,6 +26,10 @@ export const RULES = {
   tauntSeconds: 4,
   blastRadius: 1.5,
   blastDamage: 70,
+  eruptionRadius: 1.6,
+  eruptionDamage: 20,
+  emberSeconds: 6,
+  emberPerSecond: 5,
   /** Ab hier schadet der Seuchennebel allen, jede Sekunde etwas mehr. */
   fogSeconds: 180,
 };
@@ -57,6 +61,14 @@ export interface Fighter {
   taunting: number;
 }
 
+/** Glühender Boden, schadet nur den Gegnern von `side`. */
+interface Embers {
+  side: Side;
+  x: number;
+  y: number;
+  time: number;
+}
+
 interface SideState {
   hand: UnitId[];
   pile: UnitId[];
@@ -67,12 +79,14 @@ interface SideState {
   empty: number;
 }
 
+export type Cause = 'hit' | 'poison' | 'blast' | 'fog' | 'burn';
+
 export type SimEvent =
   | { type: 'spawn'; fighter: number }
   | { type: 'attack'; fighter: number; target: number; ranged: boolean }
   | { type: 'special'; fighter: number; target: number | null }
   | { type: 'burrow'; fighter: number; fromX: number; fromY: number }
-  | { type: 'hurt'; fighter: number; amount: number; cause: 'hit' | 'poison' | 'blast' | 'fog' }
+  | { type: 'hurt'; fighter: number; amount: number; cause: Cause }
   | { type: 'death'; fighter: number }
   | { type: 'draw'; side: Side }
   | { type: 'start' }
@@ -102,6 +116,7 @@ export class Battle {
   private events: SimEvent[] = [];
   private nextId = 1;
   private fogTick = 0;
+  private embers: Embers[] = [];
 
   constructor(a: Army, b: Army, private seed = 1) {
     this.sides = { a: this.deal(a), b: this.deal(b) };
@@ -114,6 +129,8 @@ export class Battle {
       const j = Math.floor(this.random() * (i + 1));
       [pile[i], pile[j]] = [pile[j], pile[i]];
     }
+    // Special-Zombies zuerst: Ein einzelner käme sonst oft erst, wenn der Kampf schon vorbei ist.
+    pile.sort((p, q) => Number(!!UNITS[q].sidequest) - Number(!!UNITS[p].sidequest));
     return { hand: pile.splice(0, HAND_SIZE), pile, refill: 0, refillTotal: 0, empty: 0 };
   }
 
@@ -206,6 +223,7 @@ export class Battle {
     this.refill('a');
     this.refill('b');
     this.applyPoison();
+    this.applyEmbers();
     this.applyFog();
     for (const fighter of [...this.fighters]) if (fighter.hp > 0) this.act(fighter);
     this.keepApart();
@@ -236,6 +254,19 @@ export class Battle {
       }
       if (f.poisonTime <= 0) f.poison = 0;
     }
+  }
+
+  private applyEmbers(): void {
+    for (const glow of this.embers) {
+      const before = Math.ceil(glow.time * 2);
+      glow.time -= STEP;
+      if (Math.ceil(glow.time * 2) === before) continue;
+      for (const f of this.fighters) {
+        if (f.side === glow.side || Math.hypot(f.x - glow.x, f.y - glow.y) > RULES.eruptionRadius) continue;
+        this.hurt(f, RULES.emberPerSecond / 2, 'burn');
+      }
+    }
+    this.embers = this.embers.filter((glow) => glow.time > 0);
   }
 
   private applyFog(): void {
@@ -273,6 +304,7 @@ export class Battle {
       f.charge += 1;
       this.events.push({ type: 'attack', fighter: f.id, target: target.id, ranged: data.range > 1.2 });
       this.strike(target, data.damage, data.poison);
+      this.scorch(f, target);
     }
   }
 
@@ -319,6 +351,12 @@ export class Battle {
     this.hurt(to, amount, 'hit');
   }
 
+  /** Heiße Haut: Nahkämpfer verbrennen sich am Ziel. */
+  private scorch(f: Fighter, target: Fighter): void {
+    const { scorch } = UNITS[target.type];
+    if (scorch && UNITS[f.type].range <= 1.2) this.hurt(f, scorch, 'burn');
+  }
+
   private addPoison(f: Fighter, amount: number): void {
     f.poison = Math.min(RULES.maxPoison, f.poison + amount);
     f.poisonTime = RULES.poisonSeconds;
@@ -341,6 +379,7 @@ export class Battle {
         announce(target);
         target.stun = Math.max(target.stun, 1);
         this.strike(target, data.damage * 2.4);
+        this.scorch(f, target);
         return true;
       case 'taunt':
         if (!enemies.some((e) => near(e) <= RULES.tauntRadius)) return false;
@@ -372,6 +411,15 @@ export class Battle {
         f.wait = 0.5;
         return true;
       }
+      case 'eruption': {
+        const close = enemies.filter((e) => near(e) <= RULES.eruptionRadius);
+        if (!close.length) return false;
+        announce(null);
+        f.wait = 2.2; // so lange stampft und brüllt er
+        this.embers.push({ side: f.side, x: f.x, y: f.y, time: RULES.emberSeconds });
+        for (const enemy of close) this.strike(enemy, RULES.eruptionDamage);
+        return true;
+      }
       case 'ignite':
         if (!enemies.some((e) => near(e) <= RULES.blastRadius)) return false;
         this.ignite(f);
@@ -391,7 +439,7 @@ export class Battle {
     this.events.push({ type: 'death', fighter: f.id });
   }
 
-  private hurt(f: Fighter, amount: number, cause: 'hit' | 'poison' | 'blast' | 'fog'): void {
+  private hurt(f: Fighter, amount: number, cause: Cause): void {
     if (f.hp <= 0) return;
     f.hp = Math.max(0, f.hp - amount);
     this.events.push({ type: 'hurt', fighter: f.id, amount, cause });

@@ -4,7 +4,7 @@ import { Battle } from './battle/sim';
 import { buildArmy } from './deck';
 import { LEVELS, levelsOf, OVERVIEW, REGION_LEVELS, REGIONS, STAGES, stageSpots, type Level } from './levels';
 import { addUnit, isOpen, loadSave, newSave, nextLevel, storeSave } from './save';
-import { UNITS } from './units';
+import { UNITS, type UnitId } from './units';
 
 const memory = (content: string | null = null) => {
   let value = content;
@@ -34,7 +34,7 @@ test('die Level hängen zusammen, und jeder Zombie ist zu holen', () => {
     ids.add(level.id);
   }
   const rewards = LEVELS.flatMap((l) => l.reward ?? []);
-  expect(new Set(['schlurfer', ...rewards])).toEqual(new Set(Object.keys(UNITS)));
+  expect(new Set(['schlurfer', ...rewards])).toEqual(new Set(Object.keys(UNITS).filter((id) => !UNITS[id as UnitId].sidequest)));
   expect(new Set(rewards).size).toBe(rewards.length);
 });
 

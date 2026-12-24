@@ -60,3 +60,32 @@ test('fehlende Animationen und zwei Figuren aus einem Modell stören nicht', () 
   two.root.traverse((o) => void (o instanceof Mesh && meshes++));
   expect(meshes).toBe(2); // Körper und Außenlinie
 });
+
+test('Schritte richten sich nach dem echten Tempo', () => {
+  const walk = new AnimationClip('walk', 100, [new NumberKeyframeTrack('hips.position[x]', [0, 100], [0, 100])]);
+  const figure = new ModelFigure({ ...model([]), animations: [walk] });
+  figure.walking = 1;
+  const steps = (speed: number) => {
+    const move = (seconds: number) => {
+      for (let t = 0; t < seconds; t += 0.05) {
+        figure.root.position.z += speed * 0.05;
+        figure.update(0.05);
+      }
+    };
+    move(2); // Tempo einpendeln lassen
+    const before = hips(figure);
+    move(1);
+    return hips(figure) - before;
+  };
+  expect(steps(0.8)).toBeCloseTo(1, 1);
+  expect(steps(1.6)).toBeCloseTo(2, 1);
+});
+
+test('Mitte des Körpers folgt dem Skelett, auch wenn die Figur beim Sterben wegfällt', () => {
+  const figure = new ModelFigure(model(['idle', 'death']));
+  figure.root.position.z = 2;
+  figure.die();
+  run(figure, 2);
+  expect(figure.middle().x).toBeCloseTo(5);
+  expect(figure.middle().z).toBeCloseTo(2);
+});

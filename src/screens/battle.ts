@@ -10,14 +10,13 @@ import type { Game, ScreenName } from '../main';
 import { tileKey, toWorld, type TileLook } from '../world/battlefield';
 import { ATTACKS, AURA, BLAST, SPECIALS, type Blow } from '../world/attacks';
 import { Marks } from '../world/effects';
-import { createFigure, type Figure } from '../world/figure';
+import { createFigure, sizeOf, type Figure } from '../world/figure';
 import { turnTo } from '../world/scenery';
 import { openRules } from './dialogs';
 import { html } from './html';
 import { coffinIcon } from './icons';
 import { spoilsView } from './spoils';
 
-const FIGURE_SCALE = 0.86;
 /** So lange zittert ein Blindgänger, bevor es knallt. */
 const FUSE = 420;
 
@@ -43,7 +42,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
   );
   const opponent = new Opponent(battle, 'b', level.enemyDelay);
   const views = new Map<number, View>();
-  /** Gefallene, die noch umfallen und versinken. */
+  /** Gefallene, die noch umfallen und sich auflösen. */
   const corpses = new Set<Figure>();
   /** Von einer Explosion getroffen: fällt erst, wenn es knallt. */
   const blasted = new Set<number>();
@@ -308,13 +307,13 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
 
   function addView(fighter: Fighter): View {
     const figure = createFigure(fighter.type);
-    figure.root.scale.setScalar(FIGURE_SCALE);
+    figure.root.scale.setScalar(sizeOf(fighter.type));
     figure.root.position.copy(toWorld(fighter.x, fighter.y));
     figure.root.rotation.y = fighter.side === 'a' ? Math.PI : 0;
     const bar = html(`<div class="bar side-${fighter.side}"><i class="hp"></i><i class="charge"></i></div>`);
     field.actors.add(figure.root);
     find('.bars').append(bar);
-    const marks = new Marks(AURA / FIGURE_SCALE);
+    const marks = new Marks(AURA / sizeOf(fighter.type));
     figure.root.add(marks.object);
     const view = { figure, bar, marks, shown: '' };
     views.set(fighter.id, view);
@@ -330,7 +329,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
 
   function renderBar(fighter: Fighter, view: View): void {
     const head = view.figure.root.position.clone();
-    head.y = 1.55;
+    head.y = sizeOf(fighter.type) * 1.6 + 0.15;
     const { x, y } = stage.project(head);
     view.bar.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
     const special = UNITS[fighter.type].special;
@@ -432,7 +431,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
     if (!ghost) {
       ghost = { figure: createFigure(wanted.unit), unit: wanted.unit };
       ghost.figure.makeGhost();
-      ghost.figure.root.scale.setScalar(FIGURE_SCALE);
+      ghost.figure.root.scale.setScalar(sizeOf(wanted.unit));
       ghost.figure.root.rotation.y = Math.PI;
       field.actors.add(ghost.figure.root);
     }
@@ -458,7 +457,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
         fx.burst(figure.root.position.clone().setY(0.1), 0xa08a66, 7, 0.7);
         void stage.tween(260, (t) => {
           const bounce = 1 + Math.sin(t * Math.PI) * 0.25;
-          figure.root.scale.setScalar(FIGURE_SCALE * (0.3 + 0.7 * t) * bounce);
+          figure.root.scale.setScalar(sizeOf(fighter.type) * (0.3 + 0.7 * t) * bounce);
         });
         break;
       }
@@ -499,6 +498,10 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
         if (!view) return;
         if (event.cause === 'poison') {
           fx.burst(chest(view), 0x9be84a, 1, 0.4);
+          return;
+        }
+        if (event.cause === 'burn') {
+          fx.burst(chest(view), 0xff7a2a, 3, 0.6);
           return;
         }
         const show = () => {
@@ -585,9 +588,14 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
     if (delay) await stage.wait(delay);
     const seconds = figure.die();
     await stage.wait(seconds * 600);
-    fx.burst(figure.root.position.clone().setY(0.15), 0x8a7a5a, 9, 0.9);
-    await stage.wait(seconds * 400 + 700);
-    await stage.tween(600, (t) => figure.root.position.setY(-t * 1.1));
+    fx.burst(figure.middle().setY(0.15), 0x8a7a5a, 9, 0.9);
+    await stage.wait(seconds * 400 + 250);
+    const middle = figure.middle();
+    let wisps = 0;
+    await stage.tween(1100, (t) => {
+      figure.dissolve(t);
+      for (; wisps < t * 12; wisps++) fx.wisp(middle, figure.remains.color, figure.remains.rise);
+    });
     corpses.delete(figure);
     figure.dispose();
   }

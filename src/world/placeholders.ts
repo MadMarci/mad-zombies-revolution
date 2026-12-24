@@ -1,14 +1,17 @@
 import {
   AdditiveBlending,
+  BackSide,
   Group,
   Mesh,
   MeshBasicMaterial,
   SphereGeometry,
   Sprite,
   SpriteMaterial,
+  Vector3,
   type BufferGeometry,
   type MeshToonMaterial,
 } from 'three';
+import { Dissolve, remainsOf, type Remains } from './dissolve';
 import type { Figure, FigureId } from './figure';
 import { CLUMSY, DEATHS, MOVES, type Move, type Rig } from './moves';
 import { ball, box, cone, glowTexture, limb, paintMaterial, ring, solid, tube, type Vec } from './shapes';
@@ -137,6 +140,9 @@ const DESIGNS: Record<FigureId, () => Design> = {
       { at: [-0.1, 0.18, 0.24], r: 0.05, color: 0xffb347 },
     ],
   }),
+
+  // Hat ein fertiges Modell. Nur falls das nicht lädt, steht hier jemand Dickes.
+  schlot: () => DESIGNS.schlammwanst(),
 
   rohrkriecher: () => ({
     crawls: true,
@@ -329,6 +335,7 @@ function model(id: FigureId) {
 
 export class PlaceholderFigure implements Figure {
   readonly root = new Group();
+  readonly remains: Remains;
   walking = 0;
   puff = 0;
   private flash = 0;
@@ -342,6 +349,9 @@ export class PlaceholderFigure implements Figure {
   private readonly rig: Rig;
   private readonly joints: Record<Part, Vec>;
   private readonly material: MeshToonMaterial;
+  private readonly ink = new MeshBasicMaterial({ color: 0x07080a, side: BackSide });
+  private readonly melt: Dissolve;
+  private readonly eyes: Mesh[] = [];
   private readonly glow: SpriteMaterial[] = [];
   private readonly phase = Math.random() * 6;
 
@@ -349,11 +359,17 @@ export class PlaceholderFigure implements Figure {
     const { design, parts, material } = model(id);
     this.crawls = !!design.crawls;
     this.joints = design.joints;
-    this.material = material.clone();
+    this.remains = remainsOf(id);
+    this.melt = new Dissolve(this.remains.color);
+    this.material = this.melt.apply(material.clone());
+    this.melt.apply(this.ink);
     this.rig = { inner: this.inner, ...parts }; // Teile kommen gleich als Kopien
     for (const part of PARTS) {
       const group = parts[part].clone();
-      (group.children[0] as Mesh).material = this.material;
+      const [body, hull] = group.children as Mesh[];
+      body.material = this.material;
+      hull.material = this.ink;
+      this.melt.shadow(body);
       this.rig[part] = group;
       this.inner.add(group);
     }
@@ -366,6 +382,7 @@ export class PlaceholderFigure implements Figure {
       halo.scale.setScalar(eye.r * 6);
       halo.position.set(eye.at[0], eye.at[1], eye.at[2] + 0.06);
       this.glow.push(shine);
+      this.eyes.push(ball);
       this.rig.head.add(ball, halo);
     }
     this.root.add(this.inner);
@@ -407,9 +424,25 @@ export class PlaceholderFigure implements Figure {
     return move.seconds;
   }
 
+  dissolve(amount: number): void {
+    this.melt.set(amount);
+    const light = Math.max(0, 1 - amount * 2); // Augen erlöschen zuerst
+    for (const eye of this.eyes) eye.visible = light > 0;
+    for (const shine of this.glow) shine.opacity = 0.55 * light;
+  }
+
+  middle(): Vector3 {
+    const sum = new Vector3();
+    const at = new Vector3();
+    for (const part of PARTS) sum.add(this.rig[part].getWorldPosition(at));
+    return sum.divideScalar(PARTS.length);
+  }
+
   dispose(): void {
     this.root.removeFromParent();
     this.material.dispose();
+    this.ink.dispose();
+    this.melt.dispose();
     for (const shine of this.glow) shine.dispose();
   }
 
