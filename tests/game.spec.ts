@@ -20,7 +20,7 @@ async function startLevel(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name }).click();
   await page.getByRole('button', { name: 'In den Kampf' }).click();
   await expect(page.locator('.battle')).toHaveAttribute('data-phase', 'setup');
-  await expect(page.locator('[data-card]')).toHaveCount(5);
+  await expect(page.locator('[data-card]')).toHaveCount(3);
 }
 
 test('Start auf der Basis, Deck und Karte lassen sich öffnen', async ({ page }) => {
@@ -99,21 +99,21 @@ test('Karte ziehen, Karte anklicken und Zombie zurücknehmen', async ({ page }) 
   await page.mouse.down();
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 5 });
   await page.mouse.up();
-  await expect(page.locator('[data-card]')).toHaveCount(4);
+  await expect(page.locator('[data-card]')).toHaveCount(2);
 
   await page.locator('[data-card="0"]').click();
   await page.locator('[data-tile="3-0"]').click();
-  await expect(page.locator('[data-card]')).toHaveCount(3);
+  await expect(page.locator('[data-card]')).toHaveCount(1);
   await page.locator('[data-tile="3-0"]').click();
-  await expect(page.locator('[data-card]')).toHaveCount(4);
+  await expect(page.locator('[data-card]')).toHaveCount(2);
   await expect(page.locator('.slot.selected')).toHaveCount(0);
 
   // Gewählte Karte wieder weglegen: noch ein Klick oder Escape.
-  await page.locator('[data-card="2"]').click();
+  await page.locator('[data-card="1"]').click();
   await expect(page.locator('.slot.selected')).toHaveCount(1);
-  await page.locator('[data-card="2"]').click();
+  await page.locator('[data-card="1"]').click();
   await expect(page.locator('.slot.selected')).toHaveCount(0);
-  await page.locator('[data-card="2"]').click();
+  await page.locator('[data-card="1"]').click();
   await page.keyboard.press('Escape');
   await expect(page.locator('.slot.selected')).toHaveCount(0);
 
@@ -129,7 +129,7 @@ test('Gesetzten Zombie umziehen und vom Feld herunterziehen', async ({ page }) =
   await page.waitForTimeout(1500); // Kamerafahrt abwarten
   await page.locator('[data-card="1"]').click();
   await page.locator('[data-tile="1-3"]').click();
-  await expect(page.locator('[data-card]')).toHaveCount(4);
+  await expect(page.locator('[data-card]')).toHaveCount(2);
 
   const center = async (selector: string) => {
     const box = (await page.locator(selector).boundingBox())!;
@@ -142,9 +142,9 @@ test('Gesetzten Zombie umziehen und vom Feld herunterziehen', async ({ page }) =
     await page.mouse.up();
   };
   await dragTo('[data-tile="1-3"]', ...(await center('[data-tile="2-1"]')));
-  await expect(page.locator('[data-card]')).toHaveCount(4);
+  await expect(page.locator('[data-card]')).toHaveCount(2);
   await dragTo('[data-tile="2-1"]', ...(await center('.supply')));
-  await expect(page.locator('[data-card]')).toHaveCount(5);
+  await expect(page.locator('[data-card]')).toHaveCount(3);
 
   await page.getByRole('button', { name: 'Rückzug' }).click();
   await expect(page.locator('.map')).toBeVisible();

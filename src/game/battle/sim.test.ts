@@ -13,6 +13,7 @@ const run = (sim: Battle, seconds: number) => {
 function duel(a: [UnitId, number, number][], b: [UnitId, number, number][]): Battle {
   const sim = battle(a.map(([id]) => id), b.map(([id]) => id));
   for (const [side, list] of [['a', a], ['b', b]] as const) {
+    sim.sides[side].hand.push(...sim.sides[side].pile.splice(0)); // auch mehr als die Starthand
     for (const [id, col, row] of list) {
       expect(sim.place(side, sim.sides[side].hand.indexOf(id), { col, row })).toBe(true);
     }
@@ -23,10 +24,10 @@ function duel(a: [UnitId, number, number][], b: [UnitId, number, number][]): Bat
 const of = (sim: Battle, side: 'a' | 'b', type: UnitId) =>
   sim.fighters.find((f) => f.side === side && f.type === type) as Fighter;
 
-test('5 Karten sind sofort da, die übrigen 15 warten', () => {
+test('3 Karten sind sofort da, die übrigen 17 warten', () => {
   const sim = battle();
-  expect(sim.sides.a.hand).toHaveLength(HAND_SIZE);
-  expect(sim.sides.a.pile).toHaveLength(15);
+  expect(sim.sides.a.hand).toHaveLength(3);
+  expect(sim.sides.a.pile).toHaveLength(17);
 });
 
 test('gesetzt wird nur auf freie Felder der eigenen 5 × 4 Hälfte', () => {
@@ -35,22 +36,28 @@ test('gesetzt wird nur auf freie Felder der eigenen 5 × 4 Hälfte', () => {
   for (const cell of [{ col: 4, row: 3 }, { col: 5, row: 0 }, { col: 0, row: 4 }, { col: -1, row: 0 }]) {
     expect(sim.place('a', 0, cell)).toBe(false);
   }
-  expect(sim.sides.a.hand).toHaveLength(4);
+  expect(sim.sides.a.hand).toHaveLength(2);
 });
 
-test('Nachschub kommt erst im Kampf, auf Abklingzeit und höchstens bis 5', () => {
+test('Nachschub kommt erst im Kampf, der erste nach halber Abklingzeit, und höchstens bis 5', () => {
   const sim = battle();
+  const { cooldown } = UNITS.schlurfer;
   sim.place('a', 0, { col: 0, row: 3 });
   sim.place('b', 0, { col: 4, row: 3 });
   run(sim, 5);
-  expect(sim.sides.a.hand).toHaveLength(4);
+  expect(sim.sides.a.hand).toHaveLength(2);
   sim.start();
-  run(sim, 2.8);
-  expect(sim.sides.a.hand).toHaveLength(4);
+  run(sim, cooldown / 2 - 0.2);
+  expect(sim.sides.a.hand).toHaveLength(2);
   run(sim, 0.4);
-  expect(sim.sides.a.hand).toHaveLength(5);
-  run(sim, 4);
-  expect([sim.sides.a.hand.length, sim.sides.a.pile.length]).toEqual([5, 14]);
+  expect(sim.sides.a.hand).toHaveLength(3);
+  run(sim, cooldown - 0.4);
+  expect(sim.sides.a.hand).toHaveLength(3);
+  run(sim, 0.4);
+  expect(sim.sides.a.hand).toHaveLength(4);
+  for (const fighter of sim.fighters) fighter.hp = fighter.maxHp = 9999;
+  run(sim, cooldown * 3);
+  expect([sim.sides.a.hand.length, sim.sides.a.pile.length]).toEqual([HAND_SIZE, 14]);
 });
 
 test('beim Aufstellen lässt sich ein Zombie zurücknehmen, im Kampf nicht mehr', () => {
@@ -58,7 +65,7 @@ test('beim Aufstellen lässt sich ein Zombie zurücknehmen, im Kampf nicht mehr'
   const cell = { col: 1, row: 1 };
   sim.place('a', 0, cell);
   expect(sim.takeBack('a', cell)).toBe(true);
-  expect([sim.sides.a.hand.length, sim.fighters.length]).toEqual([5, 0]);
+  expect([sim.sides.a.hand.length, sim.fighters.length]).toEqual([3, 0]);
   sim.place('a', 0, cell);
   sim.start();
   expect(sim.takeBack('a', cell)).toBe(false);
