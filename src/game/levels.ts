@@ -18,6 +18,8 @@ export interface Level {
   region: RegionId | null;
   /** Platz im Tutorial oder im Gebiet, ab 1. */
   number: number;
+  /** Nebenquest: zählt nicht zu den 50 Leveln. `number` ist dann das Level, hinter dem sie abzweigt. */
+  side?: boolean;
   /** Deck des Gegners, Rest sind Schlurfer. */
   enemies: DeckCounts;
   /** Anteil des normalen Lebens der Gegner. */
@@ -303,8 +305,29 @@ const KOMPANIE = route('kompanie', { common: ['grabenbrecher', 'knochenschuetze'
   },
 ]);
 
+/** Nebenquests. In ihren Särgen liegt der Special-Zombie, den sie freischalten. */
+const SIDE_QUESTS: Level[] = [
+  {
+    id: 'giesserei',
+    name: 'Die alte Gießerei',
+    story: 'Der Ofen ist nie ausgegangen, und der letzte Arbeiter hat nie Feierabend gemacht. Bring Schützen mit, wer ihn anfasst, verbrennt sich.',
+    region: 'kanal',
+    number: 10,
+    side: true,
+    enemies: { schlot: 1, blindgaenger: 4, grabenbrecher: 5, schlammwanst: 3 },
+    enemyHealth: 1,
+    enemyDelay: 1.3,
+    after: ['klaerwerk'],
+    reward: 'schlot',
+    stage: 4,
+    iron: 40,
+    blood: 25,
+    loot: { common: ['schlammwanst', 'grabenbrecher'], rare: ['schlot'] },
+  },
+];
+
 /** Alle spielbaren Level. */
-export const LEVELS: Level[] = [...TUTORIAL, ...KANAL, ...KOMPANIE];
+export const LEVELS: Level[] = [...TUTORIAL, ...KANAL, ...KOMPANIE, ...SIDE_QUESTS];
 
 export interface Region {
   id: RegionId;
@@ -346,7 +369,7 @@ export const REGIONS: Region[] = [
   },
 ];
 
-export const levelsOf = (region: RegionId): Level[] => LEVELS.filter((level) => level.region === region);
+export const levelsOf = (region: RegionId): Level[] => LEVELS.filter((level) => level.region === region && !level.side);
 
 /** Ein Kreis auf einer Karte. */
 export interface Spot {
@@ -369,17 +392,6 @@ export const OVERVIEW: Spot[] = [
   ...REGIONS.map((region): Spot => ({ id: region.id, kind: 'region', name: region.name, after: [TUTORIAL[TUTORIAL.length - 1].id], region })),
 ];
 
-const SIDES: (Spot & { on: [RegionId, number] })[] = [
-  {
-    id: 'giesserei',
-    kind: 'side',
-    name: 'Die alte Gießerei',
-    story: 'Der Ofen ist nie ausgegangen. Und der letzte Arbeiter hat nie Feierabend gemacht.',
-    after: ['klaerwerk'],
-    on: ['kanal', 1],
-  },
-];
-
 /** Eine Etappe (ab 1) eines Gebiets: zehn Kreise, dahinter die nächste Etappe oder der Boss. */
 export function stageSpots(id: RegionId, stage: number): Spot[] {
   const region = REGIONS.find((r) => r.id === id)!;
@@ -397,5 +409,6 @@ export function stageSpots(id: RegionId, stage: number): Spot[] {
       ? { id: 'weiter', kind: 'next', name: `Etappe ${stage + 1}`, after }
       : { id: 'boss', kind: 'boss', name: region.boss.name, story: region.boss.story, after },
   );
-  return [...spots, ...SIDES.filter(({ on }) => on[0] === id && on[1] === stage)];
+  const sides = SIDE_QUESTS.filter((level) => level.region === id && Math.ceil(level.number / STAGE_LEVELS) === stage);
+  return [...spots, ...sides.map((level): Spot => ({ ...levelSpot(level), kind: 'side' }))];
 }

@@ -4,7 +4,7 @@ import { Battle } from './battle/sim';
 import { buildArmy } from './deck';
 import { LEVELS, levelsOf, OVERVIEW, REGION_LEVELS, REGIONS, STAGES, stageSpots, type Level } from './levels';
 import { activeDeck, addUnit, deckName, isOpen, loadSave, newSave, nextLevel, storeSave } from './save';
-import { UNITS, type UnitId } from './units';
+import { UNITS } from './units';
 
 const memory = (content: string | null = null) => {
   let value = content;
@@ -34,7 +34,7 @@ test('die Level hängen zusammen, und jeder Zombie ist zu holen', () => {
     ids.add(level.id);
   }
   const rewards = LEVELS.flatMap((l) => l.reward ?? []);
-  expect(new Set(['schlurfer', ...rewards])).toEqual(new Set(Object.keys(UNITS).filter((id) => !UNITS[id as UnitId].sidequest)));
+  expect(new Set(['schlurfer', ...rewards])).toEqual(new Set(Object.keys(UNITS)));
   expect(new Set(rewards).size).toBe(rewards.length);
 });
 
@@ -58,6 +58,13 @@ test('vor jedem Boss liegen 50 Level am Stück', () => {
     const end = parts[STAGES - 1].find(({ kind }) => kind === 'boss')!;
     expect(end).toMatchObject({ name: boss.name, after: [levels[REGION_LEVELS - 1].id] });
   }
+});
+
+test('Nebenquests zweigen von ihrer Etappe ab und zählen nicht zu den 50', () => {
+  const side = stageSpots('kanal', 1).find(({ kind }) => kind === 'side')!;
+  expect(side).toMatchObject({ id: 'giesserei', after: ['klaerwerk'] });
+  expect(side.level!.reward).toBe('schlot');
+  expect(stageSpots('kanal', 2).some(({ kind }) => kind === 'side')).toBe(false);
 });
 
 test('was schon geschafft war, bleibt offen, auch wenn davor neue Level dazukommen', () => {
