@@ -17,20 +17,20 @@ export const STEP = 1 / 30;
 
 export const RULES = {
   setupSeconds: 30,
-  poisonPerSecond: 1.6,
+  poisonPerSecond: 1.1,
   poisonSeconds: 4,
   maxPoison: 8,
   markFactor: 1.5,
   tauntRadius: 2.2,
   tauntSeconds: 4,
   blastRadius: 1.5,
-  blastDamage: 70,
+  blastDamage: 50,
   eruptionRadius: 1.6,
-  eruptionDamage: 20,
+  eruptionDamage: 14,
   emberSeconds: 6,
-  emberPerSecond: 5,
+  emberPerSecond: 3.5,
   /** Blutung: So viel kostet jeder eigene Angriff, so viele Angriffe lang. */
-  bleedDamage: 6,
+  bleedDamage: 4,
   bleedStrikes: 4,
   /** Wen Eisenkarl noch heben kann, als Radius des Zombies, und wie weit weg er stehen darf. */
   throwSize: 0.35,
@@ -43,11 +43,11 @@ export const RULES = {
   /** Ersatzteile: So weit sucht der Flickenmann, so viele trägt er höchstens, so viel heilt jedes. */
   scrapRadius: 3,
   maxScraps: 4,
-  scrapHeal: 40,
+  scrapHeal: 28,
   /** So weit reichen Starkstrom, Totenklage und Umtrunk. */
   helpRadius: 3,
   wardRadius: 2.2,
-  ward: 40,
+  ward: 28,
   /** Ab hier schadet der Seuchennebel allen, jede Sekunde etwas mehr. */
   fogSeconds: 180,
 };
