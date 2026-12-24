@@ -1114,6 +1114,111 @@ dialog::backdrop {
   --light: #8d5ac4;
 }
 
+.circle.next {
+  --fill: #5a4320;
+  --light: #c99b45;
+}
+
+/* Tore zu den fünf Gebieten: größer als ein Level, jedes in seiner Farbe. */
+.circle.gate {
+  --size: clamp(3.75rem, 12vh, 7rem);
+  margin-top: calc((clamp(3rem, 8.6vh, 5rem) - var(--size)) / 2);
+  filter: saturate(0.6) brightness(0.8);
+}
+
+.circle.gate.ready {
+  filter: none;
+  animation: beckon 2.2s ease-in-out infinite;
+}
+
+.circle.kanal {
+  --fill: #1f4a24;
+  --light: #4f9a3c;
+}
+
+.circle.kompanie {
+  --fill: #5a3a1e;
+  --light: #b9783a;
+}
+
+.circle.zirkus {
+  --fill: #4a2468;
+  --light: #a35ad0;
+}
+
+.circle.station {
+  --fill: #14504c;
+  --light: #3fa595;
+}
+
+.circle.adel {
+  --fill: #4a0d22;
+  --light: #a02a48;
+}
+
+.circle strong {
+  font: 400 clamp(1.25rem, 3.6vh, 2rem) / 1 var(--title-font);
+  color: #b3a9c6;
+}
+
+.circle em {
+  position: absolute;
+  top: -0.35rem;
+  left: 50%;
+  min-width: 1.5rem;
+  margin-left: calc(var(--size) / -2 - 0.35rem);
+  padding: 0.1rem 0.25rem;
+  border: 2px solid #0a0709;
+  border-radius: 1rem;
+  background: #f3e2c0;
+  color: #20140c;
+  font: 700 0.875rem / 1.1 inherit;
+  font-style: normal;
+  text-align: center;
+}
+
+.parts {
+  position: absolute;
+  bottom: max(0.6rem, env(safe-area-inset-bottom));
+  left: 50%;
+  display: flex;
+  border: 3px solid #0a0806;
+  border-radius: 0.8rem;
+  background: #1b1524ee;
+  overflow: clip;
+  transform: translateX(-50%);
+  cursor: default;
+}
+
+.parts button {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 0;
+  background: none;
+  color: #cfc4e0;
+  font: 400 1.125rem / 1 var(--title-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.parts button + button {
+  border-left: 2px solid #0a0806;
+}
+
+.parts button:hover {
+  background: #3a2f4c;
+}
+
+.parts button[aria-current] {
+  background: #5f9c1c;
+  color: #fff;
+}
+
+.parts button:focus-visible {
+  outline: 3px solid var(--bone);
+  outline-offset: -3px;
+}
+
 @keyframes beckon {
   50% {
     transform: scale(1.09);

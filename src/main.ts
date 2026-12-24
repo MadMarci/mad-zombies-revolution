@@ -1,7 +1,7 @@
 import '@fontsource/new-rocker/latin-400.css';
 import './style.css';
 import { clockOf, settle } from './game/buildings';
-import type { LevelId } from './game/levels';
+import { LEVELS, STAGE_LEVELS, type RegionId } from './game/levels';
 import { loadSave, nextLevel, type Save } from './game/save';
 import { baseScreen } from './screens/base';
 import { battleScreen } from './screens/battle';
@@ -20,7 +20,9 @@ export interface Game {
   /** Gewähltes Level, Index in LEVELS. */
   level: number;
   /** Gerade zum ersten Mal geschafft: Die Karte lässt von hier aus die neuen Wege wachsen. */
-  justCleared: LevelId | null;
+  justCleared: string | null;
+  /** Offene Karte: Gebiet samt Etappe, null = Übersicht. */
+  view: { region: RegionId; part: number } | null;
   /** Titelbild schon weggeklickt? */
   entered: boolean;
 }
@@ -40,7 +42,11 @@ if (world) {
   await loadModels();
   const save = loadSave(localStorage);
   settle(save, clockOf(save));
-  const game: Game = { world, save, storage: localStorage, level: nextLevel(save), justCleared: null, entered: false };
+  const level = nextLevel(save);
+  const { region, number } = LEVELS[level];
+  // Angefangenes Gebiet gleich wieder aufschlagen.
+  const view = region && number > 1 ? { region, part: Math.ceil(number / STAGE_LEVELS) } : null;
+  const game: Game = { world, save, storage: localStorage, level, justCleared: null, view, entered: false };
   createScreenManager<ScreenName>(app, {
     base: (go) => baseScreen(game, go),
     map: (go) => mapScreen(game, go),

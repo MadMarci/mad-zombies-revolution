@@ -420,3 +420,47 @@ export const gatePost = (): Thing => {
     glows: [{ color: 0xff9a2a, at: [0, 2.42, 0.4], size: 1.2 }],
   };
 };
+
+/** Ausgebrannter Panzer, das Rohr hängt. */
+export const tankWreck = (): Thing => ({
+  solid: [
+    box([2.5, 0.5, 1.5], [0, 0.65, 0], 0x5a5f4a, [0, 0, 0.04], { spots: RUST }),
+    ...[-0.75, 0.75].flatMap((z) => [
+      box([2.8, 0.5, 0.36], [0, 0.32, z], IRON, [0, 0, 0.04]),
+      ...[-1, -0.5, 0, 0.5, 1].map((x) => tube(0.22, 0.22, 0.42, [x, 0.28 + x * 0.04, z], RUST, [Math.PI / 2, 0, 0], 10)),
+    ]),
+    tube(0.55, 0.7, 0.5, [-0.15, 1.1, 0], 0x66694f, [0.05, 0, 0.12], 10),
+    limb([0.35, 1.12, 0.1], [2, 0.72, 0.45], 0.09, IRON),
+    tube(0.24, 0.24, 0.06, [-0.4, 1.5, -0.12], IRON, [0, 0, 0.9], 10),
+    limb([-0.4, 1.3, 0.1], [-0.35, 1.75, 0.2], 0.06, 0x7f9f48),
+  ],
+  glows: [{ color: 0xff7a2a, at: [-0.2, 1.4, 0.2], size: 1.3, opacity: 0.55 }],
+});
+
+/** Funkmast aus Gitterwerk mit rotem Licht. */
+export const radioMast = (): Thing => {
+  const width = (y: number) => 0.62 - y * 0.12;
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  return {
+    solid: [
+      ...corners.map(([x, z]) => limb([x * width(0), 0, z * width(0)], [x * width(4), 4, z * width(4)], 0.05, IRON)),
+      ...[0.2, 1.1, 2, 2.9].flatMap((y) =>
+        corners.map(([x, z], i) => {
+          const [nx, nz] = corners[(i + 1) % 4];
+          return limb([x * width(y), y, z * width(y)], [nx * width(y + 0.9), y + 0.9, nz * width(y + 0.9)], 0.028, RUST);
+        }),
+      ),
+      limb([0, 4, 0], [0.05, 5, 0], 0.035, IRON),
+      ball(0.32, [0.3, 3.3, 0.35], [1, 1, 0.4], 0x8b919b),
+      box([1.1, 0.8, 0.9], [1.1, 0.4, 0.1], 0x5b5a44, [0, 0, 0], { spots: 0x3f4a38 }),
+    ],
+    bright: [ball(0.09, [0.05, 5, 0], [1, 1, 1], 0xff5a4a), box([0.4, 0.28, 0.05], [1.1, 0.5, 0.56], 0xffc45a)],
+    glows: [{ color: 0xff3a2a, at: [0.05, 5, 0.1], size: 1.4, opacity: 0.8 }],
+  };
+};
+
+/** Bohlensteg, läuft entlang x. */
+export const jetty = (length: number): BufferGeometry[] => [
+  ...Array.from({ length: Math.round(length / 0.32) }, (_, i) => box([0.27, 0.08, 1], [-length / 2 + 0.16 + i * 0.32, 0.42 + Math.sin(i * 2.1) * 0.03, 0], i % 3 ? WOOD : 0x7a5534, [0, Math.sin(i * 1.7) * 0.08, 0])),
+  ...[-0.5, 0, 0.5].flatMap((s) => [-0.48, 0.48].map((z) => limb([s * length * 0.94, 0, z], [s * length * 0.94, 0.85, z], 0.06, DARK_WOOD))),
+];

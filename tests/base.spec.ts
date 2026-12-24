@@ -65,13 +65,14 @@ test('Basis: sammeln, ausbauen, Weg wählen, nachzüchten, alles bleibt gespeich
 
 test('Niederlage: Gefallene fehlen im Deck und wachsen in der Basis nach', async ({ page }) => {
   const errors = await open(page, {
-    records: { massengrab: 20, schuetzengraben: 20, abwasserkanal: 20, glockenturm: 20, schleusen: 20 },
+    records: { massengrab: 20, schuetzengraben: 20, abwasserkanal: 20 },
     collection: ['schlurfer', 'grabenbrecher', 'schlammwanst', 'siffer', 'knochenschuetze'],
     deck: { grabenbrecher: 5, schlammwanst: 5, siffer: 5, knochenschuetze: 5 },
     upgrades: { siffer: { stage: 3, path: 'b' } },
   });
   await page.getByRole('button', { name: 'Kämpfen' }).click();
-  await page.getByRole('button', { name: 'Das Munitionslager' }).click();
+  await page.locator('[data-spot="kompanie"] .circle').click();
+  await page.locator('[data-spot="glockenturm"] .circle').click();
   await page.getByRole('button', { name: 'In den Kampf' }).click();
   await page.getByRole('button', { name: 'Tempo x2' }).click();
   await page.locator('[data-card="0"]').click();
@@ -81,10 +82,11 @@ test('Niederlage: Gefallene fehlen im Deck und wachsen in der Basis nach', async
   await expect(result).toContainText('Überrannt!', { timeout: 90_000 });
   await expect(result.locator('.fallen')).toContainText('1×');
   await page.getByRole('button', { name: 'Zur Karte' }).click();
-  await page.getByRole('button', { name: 'Das Munitionslager' }).click();
+  await page.locator('[data-spot="glockenturm"] .circle').click();
   await expect(page.locator('.absent')).toContainText('Ein Zombie');
   await expect(page.getByRole('button', { name: 'In den Kampf' })).toBeInViewport({ ratio: 0.95 });
   await page.getByRole('button', { name: 'Schließen' }).click();
+  await page.getByRole('button', { name: 'Übersicht' }).click();
   await page.getByRole('button', { name: 'Zur Basis' }).click();
   await expect(page.locator('.sign.busy')).toContainText('1 wächst');
   expect(errors).toEqual([]);

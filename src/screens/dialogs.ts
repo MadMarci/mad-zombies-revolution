@@ -102,6 +102,7 @@ export function openDeck(game: Game, changed: () => void): void {
       Object.assign(game.save, newSave());
       settle(game.save, clockOf(game.save));
       game.level = 0;
+      game.view = null;
       storeSave(game.storage, game.save);
       changed();
       render();

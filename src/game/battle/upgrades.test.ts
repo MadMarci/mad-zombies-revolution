@@ -106,7 +106,7 @@ function winRate(id: TrainableId, path: PathId): number {
 test('jeder Weg lohnt sich', () => {
   const rates = (Object.keys(PATHS) as TrainableId[]).flatMap((id) => (['a', 'b'] as const).map((path) => [`${PATHS[id][path].name}`, winRate(id, path)] as const));
   for (const [name, rate] of rates) expect(rate, name).toBeGreaterThan(0.5);
-});
+}, 60_000); // rechnet hunderte Kämpfe durch
 
 test('Vulkan trifft weiter, Kruste hält mehr aus', () => {
   expect(powerOf('schlot', { stage: 3, path: 'b' }).data.hp).toBeGreaterThan(UNITS.schlot.hp * 2);

@@ -120,7 +120,7 @@ export class Battle {
   readonly sides: Record<Side, SideState>;
   private readonly health: Record<Side, number>;
   private readonly upgrades: Record<Side, NonNullable<Army['upgrades']>>;
-  private readonly powers = new Map<string, Power>();
+  private readonly powers: Record<Side, Partial<Record<UnitId, Power>>> = { a: {}, b: {} };
   private events: SimEvent[] = [];
   private nextId = 1;
   private fogTick = 0;
@@ -145,10 +145,7 @@ export class Battle {
 
   /** Werte einer Zombie-Sorte auf dieser Seite, samt Stufe und Weg. */
   power(side: Side, type: UnitId): Power {
-    const key = side + type;
-    let power = this.powers.get(key);
-    if (!power) this.powers.set(key, (power = powerOf(type, this.upgrades[side][type])));
-    return power;
+    return (this.powers[side][type] ??= powerOf(type, this.upgrades[side][type]));
   }
 
   private random(): number {

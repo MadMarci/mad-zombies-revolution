@@ -1,21 +1,23 @@
 import type { DeckCounts } from './deck';
 import type { UnitId } from './units';
 
-export type LevelId =
-  | 'massengrab'
-  | 'schuetzengraben'
-  | 'abwasserkanal'
-  | 'glockenturm'
-  | 'schleusen'
-  | 'munitionslager'
-  | 'klaerwerk'
-  | 'sperrzone';
+/** Fünf Gebiete, jedes gehört einer Bande mit eigenem Boss. */
+export type RegionId = 'kanal' | 'kompanie' | 'zirkus' | 'station' | 'adel';
+
+/** So viele Level hat eine Etappe, und so viele Etappen liegen vor jedem Boss. */
+export const STAGE_LEVELS = 10;
+export const STAGES = 5;
+export const REGION_LEVELS = STAGE_LEVELS * STAGES;
 
 export interface Level {
   /** Steht im Spielstand, also nie umbenennen. */
-  id: LevelId;
+  id: string;
   name: string;
   story: string;
+  /** Gebiet, null = Tutorial. */
+  region: RegionId | null;
+  /** Platz im Tutorial oder im Gebiet, ab 1. */
+  number: number;
   /** Deck des Gegners, Rest sind Schlurfer. */
   enemies: DeckCounts;
   /** Anteil des normalen Lebens der Gegner. */
@@ -23,7 +25,7 @@ export interface Level {
   /** Bedenkzeit des Gegners zwischen zwei Karten in Sekunden. */
   enemyDelay: number;
   /** Offen, sobald eines dieser Level geschafft ist. Leer = von Anfang an offen. */
-  after: LevelId[];
+  after: string[];
   /** Schließt sich beim ersten Sieg an. */
   reward?: UnitId;
   /** Schwierigkeit von 1 bis 4, bestimmt den Inhalt der Särge (siehe rewards.ts). */
@@ -35,11 +37,13 @@ export interface Level {
   loot: { common: UnitId[]; rare: UnitId[] };
 }
 
-export const LEVELS: Level[] = [
+const TUTORIAL: Level[] = [
   {
     id: 'massengrab',
     name: 'Das Massengrab',
     story: 'Du wachst zwischen Toten auf, und sie hören auf dich. Leider hört am Grubenrand auch jemand auf den Grabwächter.',
+    region: null,
+    number: 1,
     enemies: {},
     enemyHealth: 0.7,
     enemyDelay: 5,
@@ -54,6 +58,8 @@ export const LEVELS: Level[] = [
     id: 'schuetzengraben',
     name: 'Der alte Schützengraben',
     story: 'Tote Soldaten graben hier noch immer. Räum den Graben, dann graben sie für dich.',
+    region: null,
+    number: 2,
     enemies: { grabenbrecher: 4 },
     enemyHealth: 0.75,
     enemyDelay: 4,
@@ -68,6 +74,8 @@ export const LEVELS: Level[] = [
     id: 'abwasserkanal',
     name: 'Der Abwasserkanal',
     story: 'Aus dem Kanal quillt etwas Dickes. Und hinter ihm würgt es grün.',
+    region: null,
+    number: 3,
     enemies: { schlammwanst: 3, siffer: 2, grabenbrecher: 2 },
     enemyHealth: 0.75,
     enemyDelay: 3.5,
@@ -78,20 +86,30 @@ export const LEVELS: Level[] = [
     blood: 21,
     loot: { common: ['grabenbrecher', 'schlammwanst', 'siffer'], rare: ['rohrkriecher', 'blindgaenger'] },
   },
-  {
-    id: 'glockenturm',
-    name: 'Der Glockenturm',
-    story: 'Vom Turm klappern Schüsse. Hol die Schützen herunter.',
-    enemies: { knochenschuetze: 5, grabenbrecher: 4, schlammwanst: 2 },
-    enemyHealth: 0.8,
-    enemyDelay: 3,
-    after: ['abwasserkanal'],
-    reward: 'knochenschuetze',
-    stage: 2,
-    iron: 28,
-    blood: 18,
-    loot: { common: ['grabenbrecher', 'knochenschuetze'], rare: ['blindgaenger'] },
-  },
+];
+
+interface Row extends Pick<Level, 'name' | 'story' | 'enemies' | 'enemyHealth' | 'enemyDelay' | 'iron' | 'blood' | 'reward'> {
+  /** Nur für Level, die schon vor den Gebieten im Spielstand standen. */
+  id?: string;
+}
+
+const levelId = (region: RegionId, number: number) => `${region}-${number}`;
+
+/** Reiht die gebauten Level eines Gebiets hintereinander. Das erste hängt am Ende des Tutorials. */
+function route(region: RegionId, loot: Level['loot'], rows: Row[]): Level[] {
+  const ids = rows.map((row, i) => row.id ?? levelId(region, i + 1));
+  return rows.map((row, i) => ({
+    ...row,
+    id: ids[i],
+    region,
+    number: i + 1,
+    after: [i ? ids[i - 1] : TUTORIAL[TUTORIAL.length - 1].id],
+    stage: i < 3 ? 2 : i < 7 ? 3 : 4,
+    loot,
+  }));
+}
+
+const KANAL = route('kanal', { common: ['schlammwanst', 'siffer'], rare: ['rohrkriecher'] }, [
   {
     id: 'schleusen',
     name: 'Die Schleusen',
@@ -99,26 +117,81 @@ export const LEVELS: Level[] = [
     enemies: { rohrkriecher: 5, siffer: 4, schlammwanst: 4 },
     enemyHealth: 0.88,
     enemyDelay: 2,
-    after: ['abwasserkanal'],
     reward: 'rohrkriecher',
-    stage: 2,
     iron: 38,
     blood: 23,
-    loot: { common: ['schlammwanst', 'siffer'], rare: ['rohrkriecher'] },
   },
   {
-    id: 'munitionslager',
-    name: 'Das Munitionslager',
-    story: 'Es tickt. Und es läuft auf dich zu.',
-    enemies: { blindgaenger: 5, siffer: 5, schlammwanst: 4, grabenbrecher: 4 },
+    name: 'Der Rattensteg',
+    story: 'Die Ratten sind längst weg. Die wussten schon, warum.',
+    enemies: { rohrkriecher: 5, grabenbrecher: 4 },
+    enemyHealth: 0.85,
+    enemyDelay: 2,
+    iron: 22,
+    blood: 16,
+  },
+  {
+    name: 'Das Pumpwerk',
+    story: 'Die Pumpe läuft noch. Nur Wasser pumpt sie schon lange nicht mehr.',
+    enemies: { schlammwanst: 5, grabenbrecher: 4 },
+    enemyHealth: 0.9,
+    enemyDelay: 2,
+    iron: 29,
+    blood: 20,
+  },
+  {
+    name: 'Die Faulgrube',
+    story: 'Halt die Luft an. Falls du noch welche brauchst.',
+    enemies: { siffer: 5, schlammwanst: 3 },
+    enemyHealth: 0.95,
+    enemyDelay: 1.8,
+    iron: 26,
+    blood: 17,
+  },
+  {
+    name: 'Der Ertrunkenenhafen',
+    story: 'Hier legen Boote an, die nie losgefahren sind.',
+    enemies: { siffer: 4, rohrkriecher: 5, grabenbrecher: 3 },
+    enemyHealth: 0.95,
+    enemyDelay: 1.8,
+    iron: 27,
+    blood: 18,
+  },
+  {
+    name: 'Die Krötenbrücke',
+    story: 'Unter der Brücke quakt etwas. Es hat Hände.',
+    enemies: { schlammwanst: 5, siffer: 4, grabenbrecher: 4 },
+    enemyHealth: 0.95,
+    enemyDelay: 1.6,
+    iron: 38,
+    blood: 22,
+  },
+  {
+    name: 'Das Sieb',
+    story: 'Was hier hängen bleibt, war mal jemand. Einige zappeln noch.',
+    enemies: { rohrkriecher: 5, schlammwanst: 5, blindgaenger: 2 },
+    enemyHealth: 0.95,
+    enemyDelay: 1.6,
+    iron: 30,
+    blood: 20,
+  },
+  {
+    name: 'Die Blubberteiche',
+    story: 'Jede Blase ist ein letzter Atemzug. Es blubbert ziemlich viel.',
+    enemies: { siffer: 5, schlammwanst: 5, grabenbrecher: 5 },
     enemyHealth: 1,
-    enemyDelay: 1,
-    after: ['glockenturm'],
-    reward: 'blindgaenger',
-    stage: 3,
-    iron: 44,
-    blood: 27,
-    loot: { common: ['grabenbrecher', 'knochenschuetze'], rare: ['blindgaenger'] },
+    enemyDelay: 1.5,
+    iron: 45,
+    blood: 30,
+  },
+  {
+    name: 'Der Überlauf',
+    story: 'Alles, was oben zu viel war, ist hier unten gelandet. Und hat Hunger.',
+    enemies: { rohrkriecher: 5, siffer: 5, grabenbrecher: 5 },
+    enemyHealth: 1,
+    enemyDelay: 1.4,
+    iron: 32,
+    blood: 20,
   },
   {
     id: 'klaerwerk',
@@ -127,11 +200,96 @@ export const LEVELS: Level[] = [
     enemies: { siffer: 5, schlammwanst: 5, rohrkriecher: 5, blindgaenger: 2 },
     enemyHealth: 1,
     enemyDelay: 1.3,
-    after: ['schleusen'],
-    stage: 4,
     iron: 42,
     blood: 26,
-    loot: { common: ['schlammwanst', 'siffer'], rare: ['rohrkriecher'] },
+  },
+]);
+
+const KOMPANIE = route('kompanie', { common: ['grabenbrecher', 'knochenschuetze'], rare: ['blindgaenger'] }, [
+  {
+    id: 'glockenturm',
+    name: 'Der Glockenturm',
+    story: 'Vom Turm klappern Schüsse. Hol die Schützen herunter.',
+    enemies: { knochenschuetze: 5, grabenbrecher: 4, schlammwanst: 2 },
+    enemyHealth: 0.8,
+    enemyDelay: 3,
+    reward: 'knochenschuetze',
+    iron: 28,
+    blood: 18,
+  },
+  {
+    name: 'Der Drahtverhau',
+    story: 'Im Stacheldraht hängt noch die halbe dritte Kompanie. Die andere Hälfte sucht sie.',
+    enemies: { grabenbrecher: 5, knochenschuetze: 3 },
+    enemyHealth: 0.85,
+    enemyDelay: 2.4,
+    iron: 24,
+    blood: 17,
+  },
+  {
+    name: 'Die Feldküche',
+    story: 'Es gibt seit Jahren denselben Eintopf. Frag nicht, wen.',
+    enemies: { schlammwanst: 5, knochenschuetze: 4 },
+    enemyHealth: 0.88,
+    enemyDelay: 2.2,
+    iron: 28,
+    blood: 20,
+  },
+  {
+    name: 'Das Lazarett',
+    story: 'Der Arzt hat alle entlassen. Gegangen ist keiner.',
+    enemies: { siffer: 4, grabenbrecher: 5, knochenschuetze: 3 },
+    enemyHealth: 0.92,
+    enemyDelay: 2,
+    iron: 24,
+    blood: 17,
+  },
+  {
+    id: 'munitionslager',
+    name: 'Das Munitionslager',
+    story: 'Es tickt. Und es läuft auf dich zu.',
+    enemies: { blindgaenger: 5, siffer: 5, schlammwanst: 4, grabenbrecher: 4 },
+    enemyHealth: 1,
+    enemyDelay: 1,
+    reward: 'blindgaenger',
+    iron: 44,
+    blood: 27,
+  },
+  {
+    name: 'Das Minenfeld',
+    story: 'Bitte nur auf die markierten Stellen treten. Die Markierungen sind leider explodiert.',
+    enemies: { blindgaenger: 5, grabenbrecher: 5, siffer: 4 },
+    enemyHealth: 0.95,
+    enemyDelay: 1.7,
+    iron: 26,
+    blood: 17,
+  },
+  {
+    name: 'Der Panzerfriedhof',
+    story: 'Rost auf Rost. In einem der Türme klopft jemand von innen.',
+    enemies: { schlammwanst: 5, blindgaenger: 3, knochenschuetze: 4 },
+    enemyHealth: 0.95,
+    enemyDelay: 1.6,
+    iron: 32,
+    blood: 20,
+  },
+  {
+    name: 'Der Funkturm',
+    story: 'Die Durchsage läuft in Schleife: Verstärkung kommt morgen.',
+    enemies: { knochenschuetze: 5, rohrkriecher: 4, grabenbrecher: 4 },
+    enemyHealth: 1,
+    enemyDelay: 1.5,
+    iron: 30,
+    blood: 21,
+  },
+  {
+    name: 'Der Exerzierplatz',
+    story: 'Sie marschieren noch immer im Kreis. Jetzt drehen sie sich zu dir um.',
+    enemies: { grabenbrecher: 5, knochenschuetze: 5, schlammwanst: 5 },
+    enemyHealth: 1,
+    enemyDelay: 1.4,
+    iron: 36,
+    blood: 27,
   },
   {
     id: 'sperrzone',
@@ -140,53 +298,104 @@ export const LEVELS: Level[] = [
     enemies: { knochenschuetze: 5, blindgaenger: 4, grabenbrecher: 5, schlammwanst: 4 },
     enemyHealth: 1,
     enemyDelay: 1.2,
-    after: ['munitionslager'],
-    stage: 4,
     iron: 40,
     blood: 26,
-    loot: { common: ['grabenbrecher', 'knochenschuetze'], rare: ['blindgaenger'] },
+  },
+]);
+
+/** Alle spielbaren Level. */
+export const LEVELS: Level[] = [...TUTORIAL, ...KANAL, ...KOMPANIE];
+
+export interface Region {
+  id: RegionId;
+  name: string;
+  story: string;
+  boss: { name: string; story: string };
+}
+
+export const REGIONS: Region[] = [
+  {
+    id: 'kanal',
+    name: 'Die Kanäle',
+    story: 'Hier unten haust die Kanalbrut: dick, giftig und immer da, wo du nicht hinschaust.',
+    boss: { name: 'Mutter Morast', story: 'Die Chefin des Wasserwerks schloss einst die Schleusen, um die Stadt zu retten. Sie wartet unten im Sumpf auf dich.' },
+  },
+  {
+    id: 'kompanie',
+    name: 'Das Sperrgebiet',
+    story: 'Die Verlorene Kompanie hält die Stellung. Dass der Krieg vorbei ist, hat ihr keiner gesagt.',
+    boss: { name: 'Oberst Rost', story: 'Er bewacht die Sperrzone, obwohl niemand mehr lebt, der es ihm befohlen hat.' },
+  },
+  {
+    id: 'zirkus',
+    name: 'Der Totenzirkus',
+    story: 'Das Karussell dreht sich noch, und aus dem Zelt kommt Applaus. Das Publikum ist seit Jahren tot.',
+    boss: { name: 'Direktor Makaber', story: 'Seine Vorstellung hat nie aufgehört. Er sucht nur noch den richtigen Hauptgewinn: dich.' },
+  },
+  {
+    id: 'station',
+    name: 'Station 13',
+    story: 'In der alten Klinik brennt grünes Licht. Die Patienten sind genäht, geladen und schlecht gelaunt.',
+    boss: { name: 'Professor Naht', story: 'Er hat schon jeden Patienten gerettet. Manche sogar mehrmals, und nie am Stück.' },
+  },
+  {
+    id: 'adel',
+    name: 'Das Blutschloss',
+    story: 'Hinter dem Nebel brennt noch Licht. Der Blutadel hat die Tafel gedeckt.',
+    boss: { name: 'Gräfin Karmesin', story: 'Sie lädt zum Essen ein. Auf der Karte stehst du.' },
   },
 ];
 
-/** Orte, die man auf der Karte schon sieht, aber noch nicht spielen kann. */
-export type TeaserId = 'morast' | 'rost' | 'giesserei' | 'schloss';
-export type PlaceId = LevelId | TeaserId;
+export const levelsOf = (region: RegionId): Level[] => LEVELS.filter((level) => level.region === region);
 
-export interface Teaser {
-  id: TeaserId;
-  kind: 'boss' | 'side';
+/** Ein Kreis auf einer Karte. */
+export interface Spot {
+  id: string;
+  /** soon = Level, das es noch nicht gibt, next = Tor zur nächsten Etappe. */
+  kind: 'level' | 'soon' | 'region' | 'next' | 'boss' | 'side';
   name: string;
-  story: string;
-  after: PlaceId[];
+  /** Hier geht es weiter, sobald eines davon geschafft ist. */
+  after: string[];
+  level?: Level;
+  region?: Region;
+  story?: string;
 }
 
-export const TEASERS: Teaser[] = [
-  {
-    id: 'morast',
-    kind: 'boss',
-    name: 'Mutter Morast',
-    story: 'Die Chefin des Wasserwerks schloss einst die Schleusen, um die Stadt zu retten. Sie wartet unten im Sumpf auf dich.',
-    after: ['klaerwerk'],
-  },
-  {
-    id: 'rost',
-    kind: 'boss',
-    name: 'Oberst Rost',
-    story: 'Er bewacht die Sperrzone, obwohl niemand mehr lebt, der es ihm befohlen hat.',
-    after: ['sperrzone'],
-  },
+const levelSpot = (level: Level): Spot => ({ id: level.id, kind: 'level', name: level.name, after: level.after, level });
+
+/** Die Übersicht: kurzes Tutorial, dann gehen alle fünf Wege auf einmal ab. */
+export const OVERVIEW: Spot[] = [
+  ...TUTORIAL.map(levelSpot),
+  ...REGIONS.map((region): Spot => ({ id: region.id, kind: 'region', name: region.name, after: [TUTORIAL[TUTORIAL.length - 1].id], region })),
+];
+
+const SIDES: (Spot & { on: [RegionId, number] })[] = [
   {
     id: 'giesserei',
     kind: 'side',
     name: 'Die alte Gießerei',
     story: 'Der Ofen ist nie ausgegangen. Und der letzte Arbeiter hat nie Feierabend gemacht.',
     after: ['klaerwerk'],
-  },
-  {
-    id: 'schloss',
-    kind: 'boss',
-    name: 'Das Blutschloss',
-    story: 'Hinter dem Nebel brennt noch Licht. Dort lädt Gräfin Karmesin zum Essen ein.',
-    after: ['morast', 'rost'],
+    on: ['kanal', 1],
   },
 ];
+
+/** Eine Etappe (ab 1) eines Gebiets: zehn Kreise, dahinter die nächste Etappe oder der Boss. */
+export function stageSpots(id: RegionId, stage: number): Spot[] {
+  const region = REGIONS.find((r) => r.id === id)!;
+  const built = levelsOf(id);
+  const idAt = (number: number) => built[number - 1]?.id ?? levelId(id, number);
+  const first = (stage - 1) * STAGE_LEVELS + 1;
+  const spots = Array.from({ length: STAGE_LEVELS }, (_, i): Spot => {
+    const number = first + i;
+    const level = built[number - 1];
+    return level ? levelSpot(level) : { id: idAt(number), kind: 'soon', name: `Level ${number}`, after: number > 1 ? [idAt(number - 1)] : [] };
+  });
+  const after = [idAt(first + STAGE_LEVELS - 1)];
+  spots.push(
+    stage < STAGES
+      ? { id: 'weiter', kind: 'next', name: `Etappe ${stage + 1}`, after }
+      : { id: 'boss', kind: 'boss', name: region.boss.name, story: region.boss.story, after },
+  );
+  return [...spots, ...SIDES.filter(({ on }) => on[0] === id && on[1] === stage)];
+}
