@@ -27,5 +27,6 @@ npm run test:e2e   # Tests im Browser (PC und Handy), vorher bauen
 - `src/world/`: die 3D-Welt mit three.js. `stage.ts` hält Kamera und Uhr, `figure.ts` legt fest, was jede Figur können muss. Liegt in `models/` eine GLB-Datei für den Zombie, wird sie benutzt (Format: `models/README.md`), sonst der Platzhalter aus `placeholders.ts` und `moves.ts`. `attacks.ts` und `effects.ts` machen Angriffe und Specials sichtbar. `trail-map.ts` ist die Grundlage aller Karten (Kreise, Punkte, Ziehen). Darauf bauen `story-map.ts` (Übersicht mit Tutorial und fünf Toren, Plätze in `SPOTS`) und `region-map.ts` (eine Etappe eines Gebiets, legt Weg und Deko selbst an; was dort steht, sagt `THEMES` in `region-themes.ts`, jedes spielbare Gebiet braucht einen Eintrag) auf. `base.ts` ist die Basis, ihre Gebäude je Stufe stehen in `buildings.ts`. Wahrzeichen stehen in `landmarks.ts`, das Bühnenbild der Übersicht in `story-map-decor.ts`, der Deko-Baukasten in `decor.ts` und `decor-fair.ts`.
 - `src/screens/`: Bedienung über der 3D-Welt.
 - `tests/`: Tests im echten Browser mit PC- und Handy-Größe.
+- `docs/`: [Projektwissen](docs/README.md) mit Spielregeln, Art-Style, Erkenntnissen, offenen Punkten und freigegebenen Vorlagen.
 
 Jeder Pull Request wird getestet. Jeder Merge auf `main` wird getestet und danach automatisch veröffentlicht (`.github/workflows/pages.yml`).
