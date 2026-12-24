@@ -1,8 +1,9 @@
 import { LEVELS } from '../game/levels';
 import { UNITS, type UnitId } from '../game/units';
 import type { Game, ScreenName } from '../main';
-import { openDeck, openLevels } from './dialogs';
+import { openDeck } from './dialogs';
 import { html } from './html';
+import { meatIcon } from './icons';
 
 /** Startbildschirm: erst der Titel über der Basis, dann die Basis selbst. */
 export function baseScreen(game: Game, go: (name: ScreenName) => void): Node {
@@ -17,9 +18,9 @@ export function baseScreen(game: Game, go: (name: ScreenName) => void): Node {
         <p class="build">Version ${__BUILD__}</p>
       </div>
       <div class="home">
-        <div class="status"><img class="face" src="${world.portrait('held')}" alt="" /><p></p></div>
+        <div class="status"><img class="face" src="${world.portrait('held')}" alt="" /><p></p><p class="meat" title="Gammelfleisch"></p></div>
         <button class="sign" type="button" data-sign="crypt"><b>Gruft</b><span>Deck und Sammlung</span></button>
-        <button class="sign" type="button" data-sign="gate"><b>Stadttor</b><span>In den Kampf</span></button>
+        <button class="sign" type="button" data-sign="gate"><b>Stadttor</b><span>Zur Story-Karte</span></button>
         <footer>
           <button class="button big" type="button" data-deck>Deck</button>
           <ul class="herd" aria-label="Deine Sammlung"></ul>
@@ -32,7 +33,8 @@ export function baseScreen(game: Game, go: (name: ScreenName) => void): Node {
 
   const refresh = () => {
     base.setHerd(save.collection);
-    find('.status p').innerHTML = `<b>Du</b><span>${save.cleared} von ${LEVELS.length} Leveln, ${save.collection.length} von ${Object.keys(UNITS).length} Zombies</span>`;
+    find('.status p').innerHTML = `<b>Du</b><span>${Object.keys(save.records).length} von ${LEVELS.length} Leveln, ${save.collection.length} von ${Object.keys(UNITS).length} Zombies</span>`;
+    find('.meat').innerHTML = `${meatIcon()}<b>${save.meat}</b>`;
     find('.herd').innerHTML = (Object.keys(UNITS) as UnitId[])
       .map((id) => {
         const known = save.collection.includes(id);
@@ -41,7 +43,7 @@ export function baseScreen(game: Game, go: (name: ScreenName) => void): Node {
       .join('');
   };
   const deck = () => openDeck(game, refresh);
-  const fight = () => openLevels(game, () => go('battle'));
+  const fight = () => go('map');
 
   find('[data-enter]').addEventListener('click', () => {
     game.entered = true;

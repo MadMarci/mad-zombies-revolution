@@ -18,11 +18,12 @@ async function open(page: Page, save?: object): Promise<string[]> {
 async function startLevel(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name: 'Kämpfen' }).click();
   await page.getByRole('button', { name }).click();
+  await page.getByRole('button', { name: 'In den Kampf' }).click();
   await expect(page.locator('.battle')).toHaveAttribute('data-phase', 'setup');
   await expect(page.locator('[data-card]')).toHaveCount(5);
 }
 
-test('Start auf der Basis, Deck und Level lassen sich öffnen', async ({ page }) => {
+test('Start auf der Basis, Deck und Karte lassen sich öffnen', async ({ page }) => {
   const errors = await open(page);
   await expect(page.getByRole('button', { name: 'Gruft' })).toBeVisible();
   await page.getByRole('button', { name: 'Gruft' }).click();
@@ -30,7 +31,46 @@ test('Start auf der Basis, Deck und Level lassen sich öffnen', async ({ page })
   await expect(page.locator('.card.locked')).toHaveCount(6);
   await page.getByRole('button', { name: 'Schließen' }).click();
   await page.getByRole('button', { name: 'Kämpfen' }).click();
-  await expect(page.locator('.level:enabled')).toHaveCount(1);
+  await expect(page.locator('.circle.open')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('Karte: Level zeigt Zeiten und Särge, Gesperrtes bleibt zu, Ziehen verschiebt', async ({ page }) => {
+  const errors = await open(page, {
+    records: { massengrab: 33, schuetzengraben: 40, abwasserkanal: null },
+    collection: ['schlurfer', 'grabenbrecher', 'schlammwanst', 'siffer'],
+    deck: { grabenbrecher: 4, schlammwanst: 4, siffer: 4 },
+  });
+  await page.getByRole('button', { name: 'Kämpfen' }).click();
+  // Nach dem Abwasserkanal teilt sich der Weg.
+  await expect(page.locator('.circle.open')).toHaveCount(2);
+  await expect(page.locator('[data-spot="massengrab"]')).toContainText('Bestzeit 0:33');
+
+  const spot = page.locator('[data-spot="glockenturm"] .circle');
+  await spot.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.locator('.coffins li')).toHaveCount(3);
+  await expect(dialog.locator('.coffins .blood')).toContainText('unter 0:25');
+  await expect(dialog.locator('.coffins .wood')).toBeInViewport({ ratio: 0.95 });
+  await expect(dialog.getByRole('button', { name: 'In den Kampf' })).toBeInViewport({ ratio: 0.95 });
+  await page.getByRole('button', { name: 'Schließen' }).click();
+
+  await page.locator('[data-spot="munitionslager"] .circle').click();
+  await expect(dialog.getByRole('button', { name: 'Schaff zuerst: Der Glockenturm' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Schließen' }).click();
+
+  // Ziehen direkt auf einem Kreis verschiebt die Karte und öffnet nichts.
+  const before = (await spot.boundingBox())!;
+  const [x, y] = [before.x + before.width / 2, before.y + before.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 150, y, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await spot.boundingBox())!.x).toBeGreaterThan(before.x + 60);
+  await expect(dialog).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Zur Basis' }).click();
+  await expect(page.locator('.status')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -57,11 +97,11 @@ test('Karte ziehen, Karte anklicken und Zombie zurücknehmen', async ({ page }) 
   await expect(page.locator('[data-card]')).toHaveCount(4);
 
   await page.getByRole('button', { name: 'Rückzug' }).click();
-  await expect(page.getByRole('button', { name: 'Kämpfen' })).toBeVisible();
+  await expect(page.locator('.map')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test('ganzer Kampf: Sieg bringt einen neuen Zombie, der gespeichert bleibt', async ({ page }) => {
+test('ganzer Kampf: Sieg bringt Sarg und neuen Zombie, beides bleibt gespeichert', async ({ page }) => {
   // Starkes Deck gegen Level 1, damit der Ausgang feststeht.
   const errors = await open(page, {
     cleared: 0,
@@ -83,11 +123,17 @@ test('ganzer Kampf: Sieg bringt einen neuen Zombie, der gespeichert bleibt', asy
     await page.waitForTimeout(400);
   }
   await expect(result.getByRole('heading', { name: 'Sieg!' })).toBeVisible();
+  await result.getByRole('button', { name: /sarg öffnen/ }).click();
   await expect(result).toContainText('Grabenbrecher schließt sich dir an');
-  await page.getByRole('button', { name: 'Zur Basis' }).click();
+  await expect(result.locator('.loot-list li')).not.toHaveCount(0);
+  await expect(result.getByRole('button', { name: 'Zur Karte' })).toBeInViewport({ ratio: 0.95 });
+  await page.getByRole('button', { name: 'Zur Karte' }).click();
+  await expect(page.locator('[data-spot="massengrab"]')).toContainText('Bestzeit');
+  await expect(page.locator('[data-spot="schuetzengraben"]')).toContainText('Neu');
 
   await page.reload();
   await page.getByRole('button', { name: 'Spielen' }).click();
-  await expect(page.locator('.status')).toContainText('1 von 6 Leveln, 5 von 7 Zombies');
+  await expect(page.locator('.status')).toContainText('1 von 8 Leveln');
+  await expect(page.locator('.status .meat')).toContainText('60');
   expect(errors).toEqual([]);
 });

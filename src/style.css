@@ -526,7 +526,6 @@ dialog::backdrop {
   background: #2d2720;
 }
 
-.levels,
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr));
@@ -534,7 +533,6 @@ dialog::backdrop {
   margin-top: 0.75rem;
 }
 
-.level,
 .card {
   display: flex;
   align-items: center;
@@ -548,34 +546,14 @@ dialog::backdrop {
   text-align: left;
 }
 
-.level span > *,
-.level small {
-  display: block;
-}
-
-.level b,
 .card b {
   font-size: 1.0625rem;
 }
 
-.level small {
-  color: var(--slime);
-  font-size: 0.875rem;
-}
-
-.level:hover:not(:disabled) {
-  background: #4d4032;
-}
-
-.level:disabled,
 .card.locked {
   cursor: default;
   background: #211d19;
   color: #b3a88f;
-}
-
-.level:disabled small {
-  display: none;
 }
 
 .card p {
@@ -632,6 +610,445 @@ dialog::backdrop {
   height: 7rem;
 }
 
+/* --- Story-Karte --- */
+
+.map {
+  position: fixed;
+  inset: 0;
+  overflow: clip;
+  touch-action: none;
+  cursor: grab;
+}
+
+.map:active {
+  cursor: grabbing;
+}
+
+.map header {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: max(0.5rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) 1.25rem max(0.75rem, env(safe-area-inset-left));
+  background: linear-gradient(#07060ce0, transparent);
+  cursor: default;
+}
+
+.map header h2 {
+  flex: 1;
+  text-align: center;
+  font-size: 2rem;
+  text-shadow: 0 2px 0 #1d3305, 0 0 10px #000;
+}
+
+.meat {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.meat-icon {
+  width: 1.9rem;
+  height: 1.6rem;
+}
+
+.map header .meat {
+  padding: 0.3rem 0.8rem 0.3rem 0.5rem;
+  border: 2px solid #0a0806;
+  border-radius: 0.7rem;
+  background: #2b1a22e8;
+  font-size: 1.125rem;
+}
+
+.status .meat {
+  margin-left: 0.4rem;
+  font-size: 1.125rem;
+}
+
+.pan {
+  position: absolute;
+  top: 50%;
+  width: 2.75rem;
+  height: 4rem;
+  margin-top: -2rem;
+  padding: 0 0 0.3rem;
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.pan[data-pan='-1'] {
+  left: max(0.5rem, env(safe-area-inset-left));
+}
+
+.pan[data-pan='1'] {
+  right: max(0.5rem, env(safe-area-inset-right));
+}
+
+.pan:active:not(:disabled) {
+  transform: none;
+}
+
+/* Der Nullpunkt liegt in der Mitte des Kreises, der Name hängt darunter. */
+.spot {
+  --size: clamp(3rem, 8.6vh, 5rem);
+  position: absolute;
+  top: calc(var(--size) / -2);
+  left: -4.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 9rem;
+  padding: 0;
+  background: none;
+  line-height: 1.15;
+  pointer-events: none;
+  cursor: pointer;
+}
+
+.spot > * {
+  pointer-events: auto;
+}
+
+.spot:focus-visible {
+  outline: none;
+}
+
+.spot:focus-visible .circle {
+  outline: 3px solid var(--bone);
+  outline-offset: 3px;
+}
+
+.spot b,
+.spot small {
+  text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 5px #000, 0 0 8px #000;
+}
+
+.spot b {
+  position: relative;
+  margin-top: 0.55rem;
+  font: 400 clamp(0.9375rem, 2.5vh, 1.25rem) / 1.05 var(--title-font);
+  color: #fff3d2;
+}
+
+.spot small {
+  font-size: clamp(0.75rem, 1.8vh, 0.9rem);
+  font-weight: 700;
+  color: #dcd2ea;
+}
+
+.circle {
+  --fill: #574d6b;
+  --light: #7d7196;
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  border: 3px solid #0a0709;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 28%, var(--light), var(--fill) 62%);
+  box-shadow: inset 0 0 0 3px #ffffff2e, inset 0 -5px 0 #0005, 0 0 0 3px #ddd0b4, 0 0 0 6px #0a0709, 0 8px 12px 4px #0009;
+  transition: transform 0.12s;
+}
+
+.circle svg {
+  width: 62%;
+  height: 66%;
+}
+
+.spot:hover .circle {
+  transform: scale(1.1);
+  filter: brightness(1.15);
+}
+
+.circle.open {
+  --fill: #5f9c1c;
+  --light: #c0f55c;
+  animation: beckon 1.5s ease-in-out infinite;
+}
+
+.circle.closed {
+  --fill: #2c2738;
+  --light: #474058;
+  filter: brightness(0.85);
+}
+
+.circle.done {
+  --fill: #5b6b35;
+  --light: #93a85a;
+}
+
+.circle.wood {
+  --fill: #6b4a26;
+  --light: #c79a5c;
+}
+
+.circle.iron {
+  --fill: #3b5566;
+  --light: #a3c4d6;
+}
+
+.circle.blood {
+  --fill: #7a1022;
+  --light: #ff6a5e;
+}
+
+.circle.boss {
+  --size: clamp(3.5rem, 11vh, 6.4rem);
+  --fill: #3a0f22;
+  --light: #7d2745;
+  margin-top: calc((clamp(3rem, 8.6vh, 5rem) - var(--size)) / 2);
+}
+
+.circle.side {
+  --fill: #3d2360;
+  --light: #8d5ac4;
+}
+
+@keyframes beckon {
+  50% {
+    transform: scale(1.09);
+    box-shadow: inset 0 0 0 3px #ffffff40, inset 0 -5px 0 #0005, 0 0 0 3px #f6ffd8, 0 0 0 6px #0a0709, 0 0 30px 12px #a6ee3faa;
+  }
+}
+
+/* --- Level-Fenster und Beute --- */
+
+.level-sheet {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 1rem;
+  margin: 0.75rem 0;
+}
+
+.coffins {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.coffins li {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.45rem 0.8rem;
+  border: 2px solid #0a0806;
+  border-left: 6px solid var(--tier);
+  border-radius: 0.8rem;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tier) 30%, #241f1b), #241f1b 75%);
+}
+
+.wood {
+  --tier: #b98144;
+}
+
+.iron {
+  --tier: #8fb0c4;
+}
+
+.blood {
+  --tier: #ee4a4f;
+}
+
+.coffins .reached {
+  box-shadow: 0 0 0 3px var(--tier);
+}
+
+.coffins .coffin-icon {
+  width: 2.6rem;
+  height: 3.25rem;
+  flex: none;
+}
+
+.coffins b,
+.coffins strong,
+.inside span {
+  display: block;
+}
+
+.coffins strong {
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+
+.inside {
+  margin-left: auto;
+  text-align: right;
+  font-size: 0.9375rem;
+}
+
+.loot {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+}
+
+.joins {
+  color: var(--slime);
+  font-weight: 700;
+}
+
+.hint {
+  font-size: 0.875rem;
+  color: #cdbf9d;
+}
+
+.panel-body > .hint {
+  margin-top: 0.75rem;
+}
+
+.finds,
+.loot-list ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.find {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  width: 5.1rem;
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.find.rare .face {
+  border-color: #c58aff;
+  box-shadow: 0 0 12px #a04dffaa;
+}
+
+.wide {
+  width: 100%;
+  white-space: normal;
+}
+
+.spoils {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+}
+
+.spoils .time {
+  font-size: 1.25rem;
+}
+
+.spoils .meat {
+  margin-left: 0.75rem;
+  vertical-align: middle;
+}
+
+.spoils em {
+  color: var(--ember);
+  font-style: normal;
+  font-weight: 700;
+}
+
+.coffin {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  padding: 0.75rem 2rem;
+  border-radius: 1rem;
+  background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--tier) 55%, transparent), transparent 66%);
+  font: 400 1.5rem/1 var(--title-font);
+}
+
+.coffin .coffin-icon {
+  width: auto;
+  height: clamp(6rem, 26vh, 12rem);
+  animation: rattle 1.8s ease-in-out infinite;
+}
+
+.coffin.opening .coffin-icon {
+  animation: burst 0.65s ease-in forwards;
+}
+
+.loot-list {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+}
+
+.loot-list ul {
+  justify-content: center;
+}
+
+.loot-list .find {
+  width: 6.25rem;
+  animation: pop 0.35s calc(var(--i) * 0.16s) backwards cubic-bezier(0.2, 1.6, 0.5, 1);
+}
+
+.loot-list .find b {
+  font-size: 1.25rem;
+}
+
+.loot-list .face {
+  width: 4.5rem;
+  height: 4.5rem;
+}
+
+.loot-list small,
+.loot-list em {
+  display: block;
+  font-size: 0.875rem;
+}
+
+.joined {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  text-align: left;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.clock {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0.7rem 0.15rem 0.4rem;
+  border-radius: 0.6rem;
+  background: #14110ee0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.clock .coffin-icon {
+  display: block;
+  width: 1.5rem;
+  height: 1.9rem;
+}
+
+@keyframes rattle {
+  0%, 60%, 100% { transform: none; }
+  66%, 78%, 90% { transform: rotate(-3deg) translateX(-3px); }
+  72%, 84% { transform: rotate(3deg) translateX(3px); }
+}
+
+@keyframes burst {
+  70% { transform: scale(1.2) rotate(-4deg); filter: brightness(1.8); opacity: 1; }
+  to { transform: scale(1.7); filter: brightness(3); opacity: 0; }
+}
+
+@keyframes pop {
+  from { transform: scale(0.2); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .circle.open,
+  .coffin .coffin-icon,
+  .loot-list .find {
+    animation: none;
+  }
+}
+
 /* Handy im Querformat: gleiche Anordnung, nur enger. */
 @media (max-height: 30rem) {
   .battle .button,
@@ -661,14 +1078,100 @@ dialog::backdrop {
   }
 
   .result .face {
-    width: 4.5rem;
-    height: 4.5rem;
+    width: 3.5rem;
+    height: 3.5rem;
+  }
+
+  .result h2 {
+    font-size: 1.75rem;
+  }
+
+  .result .panel {
+    width: min(38rem, 100%);
+    padding: 0.75rem 1.25rem;
+    gap: 0.35rem;
+  }
+
+  .level-sheet {
+    gap: 0.75rem;
+    margin: 0.35rem 0;
+  }
+
+  .level-sheet .face {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .level-sheet .find {
+    width: 4.1rem;
+    font-size: 0.75rem;
+  }
+
+  .level-sheet .hint {
+    display: none;
+  }
+
+  .level-sheet .coffins,
+  .level-sheet .loot {
+    gap: 0.3rem;
+  }
+
+  .coffins li {
+    padding-block: 0.15rem;
+  }
+
+  .coffins .coffin-icon {
+    width: 1.6rem;
+    height: 2rem;
+  }
+
+  .coffins li,
+  .inside,
+  .loot,
+  .panel-body > p {
+    font-size: 0.875rem;
+    line-height: 1.2;
+  }
+
+  .coffins strong {
+    font-size: 1.0625rem;
+  }
+
+  .result .joined .face {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .source {
+    display: none;
+  }
+
+  dialog.panel {
+    padding-block: 0.75rem;
+  }
+
+  .panel header {
+    top: -0.75rem;
+    margin-top: -0.75rem;
+    padding-block: 0.4rem;
+  }
+
+  .wide {
+    position: sticky;
+    bottom: 0;
+    min-height: 2.75rem;
+    font-size: 1.25rem;
+  }
+
+  .map header h2 {
+    font-size: 1.5rem;
   }
 }
 
 /* Handy hochkant: spielbar wird es quer. */
 @media (orientation: portrait) and (max-width: 40rem) {
   .battle::after,
+  .map::after,
   .home::after {
     content: 'Dreh dein Handy quer, dann geht es los.';
     position: fixed;

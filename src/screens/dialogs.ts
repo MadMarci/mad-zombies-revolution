@@ -7,7 +7,7 @@ import type { Game } from '../main';
 import { html } from './html';
 
 /** Fenster über dem Spiel. Verschwindet beim Schließen wieder aus der Seite. */
-function openDialog(title: string, body: string): HTMLDialogElement {
+export function openDialog(title: string, body: string): HTMLDialogElement {
   const dialog = html(`
     <dialog class="panel" aria-label="${title}">
       <header><h2>${title}</h2><button class="button close" type="button">Schließen</button></header>
@@ -23,32 +23,8 @@ function openDialog(title: string, body: string): HTMLDialogElement {
   return dialog;
 }
 
-const face = (game: Game, id: UnitId, known = true) =>
+export const face = (game: Game, id: UnitId, known = true) =>
   `<img class="face${known ? '' : ' unknown'}" src="${game.world.portrait(id)}" alt="" />`;
-
-export function openLevels(game: Game, start: () => void): void {
-  const { cleared, collection } = game.save;
-  const dialog = openDialog(
-    'Wohin zieht die Horde?',
-    `<ol class="levels">${LEVELS.map((level, i) => {
-      const open = i <= cleared;
-      const owned = collection.includes(level.reward);
-      return `<li><button class="level" type="button" data-level="${i}" ${open ? '' : 'disabled'}>
-        ${face(game, level.reward, owned || i < cleared)}
-        <span><b>${i + 1}. ${level.name}</b>
-        <span>${open ? level.story : `Schaff zuerst Level ${i}.`}</span>
-        <small>${i < cleared ? 'Geschafft, du kannst es wiederholen' : 'Belohnung: ein neuer Zombie'}</small></span>
-      </button></li>`;
-    }).join('')}</ol>`,
-  );
-  for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-level]')) {
-    button.addEventListener('click', () => {
-      game.level = Number(button.dataset.level);
-      dialog.close();
-      start();
-    });
-  }
-}
 
 export function openDeck(game: Game, changed: () => void): void {
   const dialog = openDialog('Dein Deck', '');
@@ -64,8 +40,8 @@ export function openDeck(game: Game, changed: () => void): void {
         .map((id) => {
           const unit = UNITS[id];
           if (!collection.includes(id)) {
-            const level = LEVELS.findIndex((l) => l.reward === id) + 1;
-            return `<li class="card locked">${face(game, id, false)}<div><b>Unbekannt</b><p>Wartet in Level ${level}.</p></div></li>`;
+            const level = LEVELS.find((l) => l.reward === id);
+            return `<li class="card locked">${face(game, id, false)}<div><b>Unbekannt</b><p>Wartet hier: ${level?.name}. Mit Glück liegt er auch in einem Sarg.</p></div></li>`;
           }
           const count = id === 'schlurfer' ? DECK_SIZE - used : (deck[id] ?? 0);
           return `<li class="card">${face(game, id)}
@@ -73,6 +49,7 @@ export function openDeck(game: Game, changed: () => void): void {
               <p>${unit.text}</p>
               ${unit.special ? `<p><b>${unit.special.name}:</b> ${unit.special.text}</p>` : ''}
               <p class="stats">${unit.hp} Leben, ${unit.damage} Schaden, ${unit.cooldown} s Nachschub</p>
+              ${id === 'schlurfer' ? '' : `<p class="stats">${game.save.copies[id] ?? 0} Exemplare gesammelt</p>`}
             </div>
             <div class="count">${
               id === 'schlurfer'
