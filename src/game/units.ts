@@ -6,9 +6,10 @@ export type UnitId =
   | 'siffer'
   | 'knochenschuetze'
   | 'rohrkriecher'
-  | 'blindgaenger';
+  | 'blindgaenger'
+  | 'schlot';
 
-export type SpecialId = 'rage' | 'taunt' | 'bile' | 'crosshair' | 'burrow' | 'ignite';
+export type SpecialId = 'rage' | 'taunt' | 'bile' | 'crosshair' | 'burrow' | 'ignite' | 'eruption';
 
 export interface UnitType {
   name: string;
@@ -27,6 +28,10 @@ export interface UnitType {
   poison?: number;
   /** Passiv: Wer direkt hinter ihm steht, kann nicht einzeln angegriffen werden. */
   shieldsBehind?: boolean;
+  /** Passiv: So viel Schaden nimmt, wer ihn im Nahkampf schlägt. */
+  scorch?: number;
+  /** Special-Zombie: nur einmal im Deck, dafür immer auf der Starthand. Kommt aus dieser Sidequest. */
+  sidequest?: string;
   special?: {
     id: SpecialId;
     name: string;
@@ -134,6 +139,21 @@ export const UNITS: Record<UnitId, UnitType> = {
     cooldown: 6,
     special: { id: 'ignite', name: 'Zündung', text: 'Opfert sich und trifft alle in der Nähe. Gift auf den Zielen geht mit hoch.', charge: 3 },
   },
+  schlot: {
+    name: 'Schlot',
+    role: 'Special-Zombie',
+    text: 'Magma-Koloss. Wer ihn im Nahkampf schlägt, verbrennt sich.',
+    hp: 260,
+    damage: 14,
+    interval: 1.6,
+    range: 1,
+    speed: 0.55,
+    radius: 0.5,
+    cooldown: 8,
+    scorch: 3,
+    sidequest: 'Die alte Gießerei',
+    special: { id: 'eruption', name: 'Ausbruch', text: 'Druckwelle rund um ihn. Danach glüht der Boden 6 Sekunden und schadet Gegnern darauf.', charge: 3 },
+  },
 };
 
 export interface Combo {
@@ -158,5 +178,10 @@ export const COMBOS: Combo[] = [
     name: 'Giftbombe',
     units: ['siffer', 'blindgaenger'],
     text: 'Erst vergiften, dann zünden: Die Explosion lässt alles Gift auf den Zielen sofort hochgehen.',
+  },
+  {
+    name: 'Grillplatz',
+    units: ['schlot', 'schlammwanst'],
+    text: 'Schlammwanst zieht die Gegner auf sich und hält sie so in Schlots Glut fest.',
   },
 ];
