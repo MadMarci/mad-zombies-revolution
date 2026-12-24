@@ -1,11 +1,14 @@
 import './style.css';
-import { comingSoonScreen } from './screens/coming-soon';
+import './battle.css';
+import { battleScreen } from './screens/battle';
 import { createScreenManager } from './screens/screen-manager';
+import { teamSelectScreen } from './screens/team-select';
 import { titleScreen } from './screens/title';
 
-export type ScreenName = 'title' | 'comingSoon';
+export type ScreenName = 'title' | 'teamSelect' | 'battle';
 
 createScreenManager<ScreenName>(document.querySelector('#app')!, {
   title: titleScreen,
-  comingSoon: comingSoonScreen,
+  teamSelect: teamSelectScreen,
+  battle: battleScreen,
 }).go('title');
