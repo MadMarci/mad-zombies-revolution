@@ -2,7 +2,7 @@ import { clockOf, readyCount, settle } from '../game/buildings';
 import { countSpecialists, DECK_SIZE, MAX_COPIES, maxCopies, setCopies } from '../game/deck';
 import { LEVELS } from '../game/levels';
 import { HAND_SIZE, RULES } from '../game/battle/sim';
-import { addUnit, newSave, storeSave } from '../game/save';
+import { newSave, storeSave } from '../game/save';
 import { COMBOS, UNITS, type UnitId } from '../game/units';
 import { isTrainable, PATHS, powerOf } from '../game/upgrades';
 import type { Game } from '../main';
@@ -45,7 +45,7 @@ export function openDeck(game: Game, changed: () => void): void {
           const { data: unit, stage } = powerOf(id, upgrade);
           if (!collection.includes(id)) {
             if (unit.sidequest) {
-              return `<li class="card locked">${face(game, id, false)}<div><b>${unit.role}</b><p>Wartet in der Sidequest „${unit.sidequest}“. Die gibt es noch nicht, zum Ausprobieren kannst du ihn dir schon holen.</p><button class="button" type="button" data-try="${id}">Zum Testen freischalten</button></div></li>`;
+              return `<li class="card locked">${face(game, id, false)}<div><b>${unit.role}</b><p>Wartet in der Nebenquest „${unit.sidequest}“. Du findest sie auf der Story-Karte.</p></div></li>`;
             }
             const level = LEVELS.find((l) => l.reward === id);
             return `<li class="card locked">${face(game, id, false)}<div><b>Unbekannt</b><p>Wartet hier: ${level?.name}. Mit Glück liegt er auch in einem Sarg.</p></div></li>`;
@@ -82,14 +82,6 @@ export function openDeck(game: Game, changed: () => void): void {
         storeSave(game.storage, game.save);
         render();
         body.querySelector<HTMLElement>(`[data-change="${id}:${step}"]`)?.focus();
-      });
-    }
-    for (const button of body.querySelectorAll<HTMLButtonElement>('[data-try]')) {
-      button.addEventListener('click', () => {
-        addUnit(game.save, button.dataset.try as UnitId);
-        storeSave(game.storage, game.save);
-        changed();
-        render();
       });
     }
     const reset = body.querySelector<HTMLButtonElement>('[data-reset]')!;

@@ -166,7 +166,7 @@ function trainee(game: Game, unit: UnitId, now: number, sure: boolean): string {
               obstacle?.need === 'barracks'
                 ? `Für Stufe ${next} muss erst diese Kaserne auf Stufe ${next}.`
                 : obstacle?.need === 'copies'
-                  ? `Für Stufe ${next} fehlen noch ${obstacle.missing}. ${UNITS[unit].sidequest ? 'Die bringt später seine Sidequest, bis dahin hilft die Testhilfe.' : 'Sie liegen in den Särgen.'}`
+                  ? `Für Stufe ${next} fehlen noch ${obstacle.missing}. ${UNITS[unit].sidequest ? `Sie liegen in den Särgen der Nebenquest „${UNITS[unit].sidequest}“.` : 'Sie liegen in den Särgen.'}`
                   : stage === 1
                     ? `Bereit für Stufe ${next}! Wähl einen Weg, dazu gibt es ${GROWTH_PER_STAGE * 100} % mehr Leben und Schaden.`
                     : `Bereit für Stufe ${next}! Dazu gibt es nochmal mehr Leben und Schaden.`
