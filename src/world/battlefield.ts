@@ -1,7 +1,8 @@
-import { Group, Mesh, MeshBasicMaterial, PlaneGeometry, PointLight, Vector3 } from 'three';
+import { Group, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from 'three';
 import { cellCenter, COLS, ROWS, type Cell, type Side } from '../game/battle/sim';
-import { Figure } from './figures';
-import { bonePile, crate, deadTree, fence, fireBarrel, glowSprite, ground, mist, nightScene, ruinWall, tombstone } from './scenery';
+import { Effects } from './effects';
+import { createFigure } from './figure';
+import { bonePile, crate, deadTree, fence, fireBarrel, ground, mist, nightScene, ruinWall, tombstone } from './scenery';
 import { canvasTexture } from './shapes';
 import type { Place, Stage } from './stage';
 
@@ -29,13 +30,15 @@ export class Battlefield implements Place {
   readonly height = 10.4;
   /** Figuren dieses Kampfs. Wird vor jedem Kampf geleert. */
   readonly actors = new Group();
+  readonly effects: Effects;
   private readonly tiles = new Map<string, Mesh<PlaneGeometry, MeshBasicMaterial>>();
   private readonly fires = [fireBarrel([-5.1, 0, -5.4]), fireBarrel([5.2, 0, -5.2]), fireBarrel([5.3, 0, 4.2])];
   private readonly fog = mist(7, 24, 14, 5);
-  private readonly hero = new Figure('held');
+  private readonly hero = createFigure('held');
 
   constructor(private readonly stage: Stage) {
     const { scene } = this;
+    this.effects = new Effects(stage, scene);
     // Du selbst schaust vom Rand aus zu und lenkst die Horde.
     this.hero.root.position.set(-5.3, 0, 4.4);
     this.hero.root.rotation.y = 2.3;
@@ -126,75 +129,10 @@ export class Battlefield implements Place {
     this.hero.update(dt, time);
   }
 
-  // --- Effekte ---
-
-  burst(at: Vector3, color: number, count = 10, power = 1): void {
-    for (let i = 0; i < count; i++) {
-      const spark = glowSprite(color, 1);
-      const angle = Math.random() * Math.PI * 2;
-      const speed = (0.5 + Math.random()) * power;
-      const lift = 1 + Math.random() * 1.6 * power;
-      const size = (0.16 + Math.random() * 0.24) * Math.sqrt(power);
-      this.scene.add(spark);
-      void this.stage
-        .tween(420 + Math.random() * 300, (t) => {
-          spark.position.set(at.x + Math.cos(angle) * speed * t, at.y + lift * t - 2.4 * t * t, at.z + Math.sin(angle) * speed * t);
-          spark.scale.setScalar(size * (1 - t * 0.8));
-          spark.material.opacity = 1 - t;
-        })
-        .then(() => this.drop(spark));
-    }
-  }
-
-  async shoot(from: Vector3, to: Vector3, color: number, arc: number, ms: number): Promise<void> {
-    const shot = glowSprite(color, 1);
-    const core = glowSprite(0xffffff, 0.9);
-    shot.scale.setScalar(0.75);
-    core.scale.setScalar(0.3);
-    this.scene.add(shot, core);
-    let trail = 0;
-    await this.stage.tween(ms, (t) => {
-      shot.position.lerpVectors(from, to, t).setY(from.y + (to.y - from.y) * t + Math.sin(t * Math.PI) * arc);
-      core.position.copy(shot.position);
-      if (t > trail) {
-        trail += 0.12;
-        this.burst(shot.position, color, 1, 0.3);
-      }
-    });
-    this.drop(shot, core);
-  }
-
-  async explode(at: Vector3): Promise<void> {
-    const flash = glowSprite(0xffa040, 1);
-    const light = new PointLight(0xff9a40, 0, 16, 1.2);
-    flash.position.copy(at);
-    light.position.copy(at).setY(2);
-    this.scene.add(flash, light);
-    this.burst(at, 0xff8a30, 26, 2.4);
-    this.burst(at, 0xffe08a, 12, 1.5);
-    this.stage.rumble(0.35);
-    await this.stage.tween(420, (t) => {
-      flash.scale.setScalar(1 + t * 6);
-      flash.material.opacity = (1 - t) ** 1.5;
-      light.intensity = 90 * (1 - t);
-    });
-    this.drop(flash, light);
-  }
-
   /** Räumt Reste ab, die ein abgebrochener Kampf liegen ließ. */
   reset(): void {
     this.actors.clear();
-    for (const child of [...this.scene.children]) {
-      if (child.type === 'Sprite') this.scene.remove(child);
-    }
+    this.effects.clear();
     for (const key of this.tiles.keys()) this.lookAt(key, 'none');
-  }
-
-  private drop(...objects: (ReturnType<typeof glowSprite> | PointLight)[]): void {
-    for (const object of objects) {
-      this.scene.remove(object);
-      if (object instanceof PointLight) object.dispose();
-      else object.material.dispose();
-    }
   }
 }

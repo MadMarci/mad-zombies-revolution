@@ -50,7 +50,7 @@ test('Karte: Level zeigt Zeiten und Särge, Gesperrtes bleibt zu, Ziehen verschi
   await spot.click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.locator('.coffins li')).toHaveCount(3);
-  await expect(dialog.locator('.coffins .blood')).toContainText('unter 0:25');
+  await expect(dialog.locator('.coffins .blood')).toContainText('unter 0:18');
   await expect(dialog.locator('.coffins .wood')).toBeInViewport({ ratio: 0.95 });
   await expect(dialog.getByRole('button', { name: 'In den Kampf' })).toBeInViewport({ ratio: 0.95 });
   await page.getByRole('button', { name: 'Schließen' }).click();
@@ -95,6 +95,32 @@ test('Karte ziehen, Karte anklicken und Zombie zurücknehmen', async ({ page }) 
   await expect(page.locator('[data-card]')).toHaveCount(3);
   await page.locator('[data-tile="3-0"]').click();
   await expect(page.locator('[data-card]')).toHaveCount(4);
+  await expect(page.locator('.slot.selected')).toHaveCount(0);
+
+  // Gewählte Karte wieder weglegen: noch ein Klick oder Escape.
+  await page.locator('[data-card="2"]').click();
+  await expect(page.locator('.slot.selected')).toHaveCount(1);
+  await page.locator('[data-card="2"]').click();
+  await expect(page.locator('.slot.selected')).toHaveCount(0);
+  await page.locator('[data-card="2"]').click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.slot.selected')).toHaveCount(0);
+
+  // Gesetzte Figur umziehen, dann vom Feld herunterziehen.
+  const center = async (selector: string) => {
+    const box = (await page.locator(selector).boundingBox())!;
+    return [box.x + box.width / 2, box.y + box.height / 2] as const;
+  };
+  const dragTo = async (from: string, x: number, y: number) => {
+    await page.mouse.move(...(await center(from)));
+    await page.mouse.down();
+    await page.mouse.move(x, y, { steps: 5 });
+    await page.mouse.up();
+  };
+  await dragTo('[data-tile="1-3"]', ...(await center('[data-tile="2-1"]')));
+  await expect(page.locator('[data-card]')).toHaveCount(4);
+  await dragTo('[data-tile="2-1"]', ...(await center('.supply')));
+  await expect(page.locator('[data-card]')).toHaveCount(5);
 
   await page.getByRole('button', { name: 'Rückzug' }).click();
   await expect(page.locator('.map')).toBeVisible();
@@ -119,6 +145,7 @@ test('ganzer Kampf: Sieg bringt Sarg und neuen Zombie, beides bleibt gespeichert
   const free = page.locator('[data-tile="3-0"], [data-tile="3-4"], [data-tile="2-0"], [data-tile="2-4"]');
   for (let i = 0; !(await result.isVisible()) && i < 200; i++) {
     if (await page.locator('[data-card]').count()) {
+      await page.locator('[data-card="0"]').click({ timeout: 2000 }).catch(() => {});
       await free.nth(i % 4).click({ timeout: 2000 }).catch(() => {}); // Kampf kann gerade enden
     }
     await page.waitForTimeout(400);

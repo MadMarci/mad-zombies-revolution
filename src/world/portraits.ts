@@ -1,5 +1,5 @@
 import { DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, WebGLRenderTarget, SRGBColorSpace, type WebGLRenderer } from 'three';
-import { Figure, type FigureId } from './figures';
+import { createFigure, type FigureId } from './figure';
 
 const SIZE = 160;
 const cache = new Map<FigureId, string>();
@@ -9,7 +9,7 @@ export function portrait(renderer: WebGLRenderer, id: FigureId): string {
   const known = cache.get(id);
   if (known) return known;
 
-  const figure = new Figure(id);
+  const figure = createFigure(id);
   figure.root.rotation.y = 0.4;
   figure.update(0, 0);
   const scene = new Scene();

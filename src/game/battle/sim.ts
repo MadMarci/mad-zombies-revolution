@@ -214,7 +214,9 @@ export class Battle {
 
   private refill(side: Side): void {
     const state = this.sides[side];
-    if (!state.pile.length || state.hand.length >= HAND_SIZE) return;
+    // Auf leerem Feld retten nur noch Karten, die schon auf der Hand sind. Sonst käme der
+    // Nachschub immer kurz vor Ablauf der 3 Sekunden und der Kampf nähme kein Ende.
+    if (state.empty > 0 || !state.pile.length || state.hand.length >= HAND_SIZE) return;
     if (state.refillTotal === 0) state.refill = state.refillTotal = UNITS[state.pile[0]].cooldown;
     state.refill -= STEP;
     if (state.refill > 0) return;

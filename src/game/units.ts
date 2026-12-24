@@ -1,4 +1,4 @@
-/** Alle Zombies als reine Daten. Regeln stehen in battle/, Aussehen in world/figures.ts. */
+/** Alle Zombies als reine Daten. Regeln stehen in battle/, Aussehen in world/. */
 export type UnitId =
   | 'schlurfer'
   | 'grabenbrecher'

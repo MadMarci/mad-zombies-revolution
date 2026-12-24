@@ -8,7 +8,9 @@ import { storeSave } from '../game/save';
 import { UNITS, type UnitId } from '../game/units';
 import type { Game, ScreenName } from '../main';
 import { tileKey, toWorld, type TileLook } from '../world/battlefield';
-import { Figure } from '../world/figures';
+import { ATTACKS, AURA, BLAST, SPECIALS, type Blow } from '../world/attacks';
+import { Marks } from '../world/effects';
+import { createFigure, type Figure } from '../world/figure';
 import { turnTo } from '../world/scenery';
 import { openRules } from './dialogs';
 import { html } from './html';
@@ -16,11 +18,13 @@ import { coffinIcon } from './icons';
 import { spoilsView } from './spoils';
 
 const FIGURE_SCALE = 0.86;
-const SHOTS: Partial<Record<UnitId, number>> = { siffer: 0xb8e63a, knochenschuetze: 0xffe0a0 };
+/** So lange zittert ein Blindgänger, bevor es knallt. */
+const FUSE = 420;
 
 interface View {
   figure: Figure;
   bar: HTMLElement;
+  marks: Marks;
   /** Zuletzt gezeigte Werte, damit nur Änderungen die Seite anfassen. */
   shown: string;
 }
@@ -30,6 +34,7 @@ let fast = false; // gilt über mehrere Kämpfe hinweg
 export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
   const { world, save } = game;
   const { stage, battlefield: field } = world;
+  const { effects: fx } = field;
   const level = LEVELS[game.level];
   const battle = new Battle(
     { units: buildArmy(save.deck) },
@@ -38,10 +43,15 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
   );
   const opponent = new Opponent(battle, 'b', level.enemyDelay);
   const views = new Map<number, View>();
-  let selected: number | null = 0;
+  /** Gefallene, die noch umfallen und versinken. */
+  const corpses = new Set<Figure>();
+  /** Von einer Explosion getroffen: fällt erst, wenn es knallt. */
+  const blasted = new Set<number>();
+  let selected: number | null = null;
   let hovered: { side: Side; cell: Cell } | null = null;
   let ghost: { figure: Figure; unit: UnitId } | null = null;
-  let drag: { index: number; startX: number; startY: number; moved: boolean } | null = null;
+  /** Gezogen wird eine Handkarte oder beim Aufstellen eine Figur vom Feld. */
+  let drag: { card: number | null; from: Cell | null; wasSelected: boolean; startX: number; startY: number; moved: boolean } | null = null;
   let leftover = 0;
   let boardSize = '';
   let handShown = '';
@@ -88,7 +98,12 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
         view.addEventListener('pointerleave', () => hover(null));
         view.addEventListener('focus', () => hover({ side, cell }));
         view.addEventListener('blur', () => hover(null));
-        if (own) view.addEventListener('click', () => clickTile(cell));
+        if (own) {
+          view.addEventListener('click', () => clickTile(cell));
+          view.addEventListener('pointerdown', (event) => {
+            if (battle.phase === 'setup' && !battle.isFree('a', cell)) startDrag(event, null, cell);
+          });
+        }
         tiles.push({ side, cell, view });
         find('.tiles').append(view);
       }
@@ -129,13 +144,12 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
     if (battle.isFree('a', cell)) {
       if (selected !== null) placeCard(selected, cell);
     } else if (battle.takeBack('a', cell)) {
-      select(battle.sides.a.hand.length - 1);
+      select(null);
     }
   }
 
   function placeCard(index: number, cell: Cell): void {
-    if (!battle.place('a', index, cell)) return;
-    select(Math.min(index, battle.sides.a.hand.length - 1));
+    if (battle.place('a', index, cell)) select(null);
   }
 
   function tileAt(x: number, y: number) {
@@ -146,39 +160,66 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
   const hand = find('.hand');
   hand.addEventListener('pointerdown', (event) => {
     const card = (event.target as Element).closest<HTMLElement>('[data-card]');
-    if (!card) return;
-    const index = Number(card.dataset.card);
-    drag = { index, startX: event.clientX, startY: event.clientY, moved: false };
-    hand.setPointerCapture(event.pointerId);
-    select(index);
+    if (card) startDrag(event, Number(card.dataset.card), null);
   });
-  hand.addEventListener('pointermove', (event) => {
+
+  function startDrag(event: PointerEvent, card: number | null, from: Cell | null): void {
+    if (event.button !== 0) return;
+    drag = { card, from, wasSelected: card === selected, startX: event.clientX, startY: event.clientY, moved: false };
+    if (card !== null) select(card);
+  }
+
+  root.addEventListener('pointermove', (event) => {
     if (!drag) return;
-    drag.moved ||= Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 8;
-    if (!drag.moved) return;
-    const tile = tileAt(event.clientX, event.clientY);
-    hover(tile);
+    if (!drag.moved) {
+      if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) <= 8) return;
+      drag.moved = true;
+      root.setPointerCapture(event.pointerId);
+      if (drag.from && battle.takeBack('a', drag.from)) {
+        drag.card = battle.sides.a.hand.length - 1;
+        select(drag.card);
+      }
+    }
+    if (drag.card === null) return;
+    hover(tileAt(event.clientX, event.clientY));
     const image = find<HTMLImageElement>('.dragged');
     // Über einem freien Feld zeigt schon die 3D-Vorschau, was passiert.
     image.hidden = !!ghost;
-    image.src = world.portrait(battle.sides.a.hand[drag.index] ?? 'schlurfer');
+    image.src = world.portrait(battle.sides.a.hand[drag.card] ?? 'schlurfer');
     image.style.transform = `translate(${event.clientX}px, ${event.clientY}px) translate(-50%, -70%)`;
   });
   const endDrag = (event: PointerEvent) => {
-    if (drag?.moved && event.type === 'pointerup') {
-      const tile = tileAt(event.clientX, event.clientY);
-      if (tile?.side === 'a') placeCard(drag.index, tile.cell);
-    }
-    if (drag?.moved) hover(null);
+    if (!drag) return;
+    const { card, moved, wasSelected } = drag;
     drag = null;
     find('.dragged').hidden = true;
+    if (moved) {
+      // Neben dem Feld losgelassen: Die Figur bleibt auf der Hand.
+      const tile = event.type === 'pointerup' ? tileAt(event.clientX, event.clientY) : null;
+      if (card !== null && tile?.side === 'a') placeCard(card, tile.cell);
+      select(null);
+      hover(null);
+    } else if (card !== null && wasSelected) {
+      select(null);
+    }
   };
-  hand.addEventListener('pointerup', endDrag);
-  hand.addEventListener('pointercancel', endDrag);
-  // Tastatur: Leertaste oder Eingabe auf einer Karte löst nur click aus.
+  root.addEventListener('pointerup', endDrag);
+  root.addEventListener('pointercancel', endDrag);
+  // Tastatur: Leertaste oder Eingabe auf einer Karte löst nur click aus, ohne Zeiger davor.
   hand.addEventListener('click', (event) => {
     const card = (event.target as Element).closest<HTMLElement>('[data-card]');
-    if (card) select(Number(card.dataset.card));
+    if (!card || event.detail > 0) return;
+    const index = Number(card.dataset.card);
+    select(index === selected ? null : index);
+    hand.querySelector<HTMLElement>(`[data-card="${index}"]`)?.focus();
+  });
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') select(null);
+  };
+  document.addEventListener('keydown', onKey);
+  root.addEventListener('contextmenu', (event) => {
+    event.preventDefault();
+    select(null);
   });
 
   find('[data-leave]').addEventListener('click', () => leave('map'));
@@ -194,7 +235,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
         if (cell) battle.place('a', i, cell);
       }
     }
-    select(0);
+    select(null);
   });
   find('[data-speed]').addEventListener('click', (event) => {
     fast = !fast;
@@ -203,7 +244,12 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
   });
 
   function leave(to: ScreenName): void {
-    for (const view of views.values()) view.figure.dispose();
+    document.removeEventListener('keydown', onKey);
+    for (const view of views.values()) {
+      view.figure.dispose();
+      view.marks.dispose();
+    }
+    for (const figure of corpses) figure.dispose();
     ghost?.figure.dispose();
     go(to);
   }
@@ -215,8 +261,8 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
   stage.show(field, frame);
   // Felder nach der Kamerafahrt neu ausmessen.
   void stage.zoom(1.25, 1, 900).then(() => (boardSize = ''));
-  say(`${level.name}: Zieh deine Zombies aufs Feld.`);
-  select(0);
+  say(`${level.name}: Zieh deine Zombies aufs Feld. Ein Klick nimmt sie zurück.`);
+  select(null);
   return root;
 
   function frame(dt: number, time: number): void {
@@ -247,32 +293,37 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
       }
       const { figure } = view;
       figure.walking += ((fighter.moving ? 1 : 0) - figure.walking) * Math.min(1, dt * 10);
-      if (fighter.taunting > 0) figure.puff = 1;
+      if (fighter.taunting > 0) figure.puff = 0.8;
       figure.update(dt, time);
+      view.marks.show(fighter.stun > 0, fighter.marked, fighter.taunting > 0, time);
       renderBar(fighter, view);
     }
     for (const [id, view] of views) {
       // Zurückgenommen beim Aufstellen. Gefallene räumt schon ihr Ereignis ab.
       if (!alive.has(id)) removeView(id, view);
     }
-    if (ghost) ghost.figure.update(dt, time);
+    for (const figure of corpses) figure.update(dt, time);
+    ghost?.figure.update(dt, time);
   }
 
   function addView(fighter: Fighter): View {
-    const figure = new Figure(fighter.type);
+    const figure = createFigure(fighter.type);
     figure.root.scale.setScalar(FIGURE_SCALE);
     figure.root.position.copy(toWorld(fighter.x, fighter.y));
     figure.root.rotation.y = fighter.side === 'a' ? Math.PI : 0;
     const bar = html(`<div class="bar side-${fighter.side}"><i class="hp"></i><i class="charge"></i></div>`);
     field.actors.add(figure.root);
     find('.bars').append(bar);
-    const view = { figure, bar, shown: '' };
+    const marks = new Marks(AURA / FIGURE_SCALE);
+    figure.root.add(marks.object);
+    const view = { figure, bar, marks, shown: '' };
     views.set(fighter.id, view);
     return view;
   }
 
   function removeView(id: number, view: View): void {
     view.figure.dispose();
+    view.marks.dispose();
     view.bar.remove();
     views.delete(id);
   }
@@ -296,7 +347,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
 
   function renderHud(): void {
     if (root.dataset.phase !== battle.phase) root.dataset.phase = battle.phase;
-    const { a, b } = battle.sides;
+    const { a } = battle.sides;
     const standing = (side: Side) => battle.fighters.filter((f) => f.side === side).length;
     setText('.own', `Du: ${standing('a') + battle.remaining('a')}`);
     setText('.enemy', `Gegner: ${standing('b') + battle.remaining('b')}`);
@@ -304,11 +355,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
       setText('[data-start]', `Kampf starten (${Math.ceil(RULES.setupSeconds - battle.time)})`);
     }
     renderClock();
-    const alarm = find('.alarm');
-    alarm.hidden = battle.phase !== 'fight' || a.empty === 0;
-    if (!alarm.hidden) {
-      setText('.alarm', `Dein Feld ist leer! ${a.hand.length ? 'Setz nach' : 'Gleich vorbei'}: ${Math.ceil(RULES.emptySeconds - a.empty)}`);
-    }
+    renderAlarm();
     // Nachschub als Balken neben der Hand.
     const full = a.hand.length >= HAND_SIZE;
     const progress = a.refillTotal && !full ? 1 - a.refill / a.refillTotal : 0;
@@ -316,11 +363,22 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
     setText('.supply b', a.pile.length ? `${full ? 'Hand voll' : 'Nachschub'}\n${a.pile.length} warten` : 'Kein\nNachschub');
     const cards = a.hand.join();
     if (cards !== handShown) {
-      if (selected === null && a.hand.length) selected = 0;
+      if (selected !== null && !a.hand[selected]) selected = null;
       renderHand();
       paintTiles();
     }
-    if (b.empty > 0 && battle.phase === 'fight') say('Das Feld des Gegners ist leer!');
+  }
+
+  /** Zählt auf leerem Feld herunter, damit man immer sieht, ob der Kampf gleich vorbei ist. */
+  function renderAlarm(): void {
+    const { a, b } = battle.sides;
+    const alarm = find('.alarm');
+    alarm.hidden = battle.phase !== 'fight' || (a.empty === 0 && b.empty === 0);
+    if (alarm.hidden) return;
+    const own = a.empty > 0;
+    alarm.classList.toggle('good', !own);
+    const left = Math.ceil(RULES.emptySeconds - (own ? a : b).empty);
+    setText('.alarm', own ? `Dein Feld ist leer! ${a.hand.length ? 'Setz nach' : 'Gleich vorbei'}: ${left}` : `Feld des Gegners leer! Sieg in ${left}`);
   }
 
   /** Kampfzeit und der Sarg, den ein Sieg gerade noch bringt. */
@@ -372,7 +430,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
     }
     if (!wanted) return;
     if (!ghost) {
-      ghost = { figure: new Figure(wanted.unit), unit: wanted.unit };
+      ghost = { figure: createFigure(wanted.unit), unit: wanted.unit };
       ghost.figure.makeGhost();
       ghost.figure.root.scale.setScalar(FIGURE_SCALE);
       ghost.figure.root.rotation.y = Math.PI;
@@ -393,7 +451,11 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
         const fighter = battle.get(event.fighter);
         if (!fighter) return;
         const { figure } = views.get(fighter.id) ?? addView(fighter);
-        field.burst(figure.root.position.clone().setY(0.1), 0xa08a66, 7, 0.7);
+        if (fighter.side === 'b' && battle.phase === 'fight') {
+          fx.shockwave(figure.root.position, 0xff5a3c, 1);
+          say(`Der Gegner setzt nach: ${UNITS[fighter.type].name}`);
+        }
+        fx.burst(figure.root.position.clone().setY(0.1), 0xa08a66, 7, 0.7);
         void stage.tween(260, (t) => {
           const bounce = 1 + Math.sin(t * Math.PI) * 0.25;
           figure.root.scale.setScalar(FIGURE_SCALE * (0.3 + 0.7 * t) * bounce);
@@ -402,10 +464,12 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
       }
       case 'attack': {
         const view = views.get(event.fighter);
-        const target = views.get(event.target);
-        if (!view) return;
-        view.figure.strike();
-        if (event.ranged && target) shoot(view, target, event.fighter);
+        const type = battle.get(event.fighter)?.type;
+        if (!view || !type) return;
+        view.figure.attack();
+        const strike = blow(view, views.get(event.target));
+        // Der Treffer sitzt erst, wenn die Bewegung dort ankommt.
+        void stage.wait(170).then(() => ATTACKS[type](strike));
         break;
       }
       case 'special':
@@ -415,20 +479,36 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
         const view = views.get(event.fighter);
         const fighter = battle.get(event.fighter);
         if (!view || !fighter) return;
-        field.burst(toWorld(event.fromX, event.fromY), 0x6fa8b8, 12, 1);
-        view.figure.root.position.copy(toWorld(fighter.x, fighter.y));
-        field.burst(view.figure.root.position, 0x6fa8b8, 12, 1);
+        const from = toWorld(event.fromX, event.fromY);
+        const to = toWorld(fighter.x, fighter.y);
+        view.figure.root.position.copy(to);
+        for (const hole of [from, to]) fx.puddle(hole, 0x0c1216, 1.5, 1500, 0.95);
+        fx.burst(from, 0x6fa8b8, 12, 1);
+        // Eine Erdspur zeigt, wo er unten durchläuft.
+        for (const share of [0.25, 0.5, 0.75]) {
+          void stage.wait(share * 260).then(() => fx.burst(from.clone().lerp(to, share), 0x8a7a5a, 5, 0.6));
+        }
+        void stage.wait(290).then(() => {
+          fx.burst(to, 0x6fa8b8, 16, 1.4);
+          fx.shockwave(to, 0x6fc6d8, 1.1);
+        });
         break;
       }
       case 'hurt': {
         const view = views.get(event.fighter);
         if (!view) return;
         if (event.cause === 'poison') {
-          field.burst(chest(view), 0x9be84a, 1, 0.4);
+          fx.burst(chest(view), 0x9be84a, 1, 0.4);
           return;
         }
-        view.figure.flash = 1;
-        number(view, Math.round(event.amount), event.cause === 'blast' || event.amount >= 25);
+        const show = () => {
+          view.figure.hit();
+          number(view, Math.round(event.amount), event.cause === 'blast' || event.amount >= 25);
+        };
+        if (event.cause === 'blast') {
+          blasted.add(event.fighter);
+          void stage.wait(FUSE).then(show);
+        } else show();
         break;
       }
       case 'death': {
@@ -436,7 +516,8 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
         if (!view) return;
         views.delete(event.fighter);
         view.bar.remove();
-        void fall(view.figure);
+        view.marks.dispose();
+        void fall(view.figure, blasted.has(event.fighter) ? FUSE : 0);
         break;
       }
       case 'start':
@@ -452,34 +533,32 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
     return view.figure.root.position.clone().setY(0.75);
   }
 
-  function shoot(from: View, to: View, id: number): void {
-    const type = battle.get(id)?.type;
-    const color = (type && SHOTS[type]) ?? 0xffffff;
-    void field.shoot(chest(from), chest(to), color, type === 'siffer' ? 0.9 : 0.1, type === 'siffer' ? 300 : 160);
+  function blow(from: View, to: View = from): Blow {
+    const { position, rotation } = from.figure.root;
+    return { fx, stage, from: position.clone(), to: to.figure.root.position.clone(), facing: rotation.y };
   }
 
   function special(id: number, targetId: number | null): void {
     const view = views.get(id);
     if (!view) return;
-    const fighter = battle.get(id);
-    const target = targetId === null ? undefined : views.get(targetId);
-    const type = fighter?.type ?? 'blindgaenger'; // nur er ist nach seinem Special schon weg
+    const type = battle.get(id)?.type ?? 'blindgaenger'; // nur er ist nach seinem Special schon weg
+    const { figure } = view;
     label(view, UNITS[type].special!.name);
-    switch (UNITS[type].special!.id) {
-      case 'ignite':
-        void field.explode(chest(view));
-        break;
-      case 'taunt':
-        field.burst(chest(view), 0xffb347, 16, 1.2);
-        break;
-      case 'rage':
-        view.figure.strike();
-        if (target) field.burst(chest(target), 0xff7a42, 14, 1.3);
-        stage.rumble(0.08);
-        break;
-      default:
-        view.figure.strike();
-        if (target) shoot(view, target, id);
+    figure.special();
+    if (type === 'blindgaenger') {
+      // Aus der Liste nehmen: Er fällt nicht um, er platzt.
+      views.delete(id);
+      view.bar.remove();
+      view.marks.dispose();
+      corpses.add(figure);
+      void stage.wait(FUSE).then(() => {
+        void fx.explode(chest(view), BLAST);
+        corpses.delete(figure);
+        figure.dispose();
+      });
+    } else if (type !== 'rohrkriecher' && type !== 'schlurfer') {
+      const strike = blow(view, targetId === null ? undefined : views.get(targetId));
+      void stage.wait(230).then(() => SPECIALS[type](strike));
     }
   }
 
@@ -501,13 +580,15 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
     find('.bars').append(node);
   }
 
-  async function fall(figure: Figure): Promise<void> {
-    field.burst(figure.root.position.clone().setY(0.3), 0x8a7a5a, 8, 0.8);
-    await stage.tween(420, (t) => {
-      figure.fallen = t * t;
-      figure.update(0, 0);
-    });
-    await stage.tween(500, (t) => figure.root.position.setY(-t * 0.8));
+  async function fall(figure: Figure, delay: number): Promise<void> {
+    corpses.add(figure);
+    if (delay) await stage.wait(delay);
+    const seconds = figure.die();
+    await stage.wait(seconds * 600);
+    fx.burst(figure.root.position.clone().setY(0.15), 0x8a7a5a, 9, 0.9);
+    await stage.wait(seconds * 400 + 700);
+    await stage.tween(600, (t) => figure.root.position.setY(-t * 1.1));
+    corpses.delete(figure);
     figure.dispose();
   }
 
@@ -525,6 +606,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
     result.innerHTML = `
       <div class="panel">
         <h2>${won ? 'Sieg!' : winner === 'draw' ? 'Unentschieden' : 'Überrannt!'}</h2>
+        ${won ? '<p>Der Gegner hatte 3 Sekunden lang niemanden mehr auf dem Feld.</p>' : ''}
         ${won ? '' : '<p>Tipp: Starke Zombies nach vorne, Schützen dahinter. Halt immer eine Karte zurück, falls dein Feld leer wird.</p>'}
         <div class="choices">
           <button class="button big" type="button" data-map>Zur Karte</button>

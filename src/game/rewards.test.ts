@@ -22,20 +22,20 @@ test('schneller heißt besserer Sarg, die Grenze selbst zählt nicht mehr', () =
 
 test('erster Sieg bringt den Zombie, jeder Sieg Sarg und Gammelfleisch', () => {
   const save = newSave();
-  const win = recordWin(save, 0, 50, common);
+  const win = recordWin(save, 0, first.iron - 1, common);
   expect(win).toMatchObject({ joined: first.reward, coffin: 'iron', record: true, meat: meatOf(first) });
   expect(total(win.drops)).toBe(contentsOf(first, 'iron').copies);
 
-  const again = recordWin(save, 0, 60, common);
+  const again = recordWin(save, 0, first.iron, common);
   expect(again).toMatchObject({ joined: null, coffin: 'wood', record: false });
-  expect(save.records.massengrab).toBe(50);
+  expect(save.records.massengrab).toBe(first.iron - 1);
   expect(save.meat).toBe(2 * meatOf(first));
   expect(save.copies.grabenbrecher).toBe(total(win.drops) + total(again.drops));
 });
 
 test('seltener Fund schaltet den Zombie frei, sein Level gibt dann Exemplare', () => {
   const save = newSave();
-  const win = recordWin(save, 0, 20, rare);
+  const win = recordWin(save, 0, first.blood - 1, rare);
   expect(win.drops).toEqual([{ unit: 'rohrkriecher', copies: 5, rare: true, fresh: true }]);
   expect(save.collection).toContain('rohrkriecher');
   const later = recordWin(save, LEVELS.findIndex((l) => l.reward === 'rohrkriecher'), 999, common);

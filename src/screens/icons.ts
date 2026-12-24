@@ -40,3 +40,12 @@ export const spotIcons = {
   side: sign(`<path d="M13 15c0-10 15-9 14 0 0 6-7 5-7 11" fill="none" stroke="${INK}" stroke-width="8"/><path d="M13 15c0-10 15-9 14 0 0 6-7 5-7 11" fill="none" stroke="#e8c9ff" stroke-width="4.5"/><circle cx="20" cy="33" r="3.2" fill="#e8c9ff" stroke="${INK}" stroke-width="1.5"/>`),
   done: sign(`<path d="M9 21l8 8 15-18" fill="none" stroke="${INK}" stroke-width="9"/><path d="M9 21l8 8 15-18" fill="none" stroke="#f3e9cf" stroke-width="5"/>`),
 };
+
+/** Zeichen auf den großen Knöpfen. */
+export const menuIcons = {
+  /** Gekreuzter Spaten und Knochen. */
+  fight: sign(`<g stroke="${INK}" stroke-width="2.2"><path d="M8 30L27 11l3 3L11 33z" fill="#a5713c"/><path d="M25 5l10 10c-1 5-5 7-9 6l-7-7c-1-4 1-8 6-9z" fill="#cfdde2"/><path d="M12 9l19 19c3-2 6 1 4 3 1 3-2 5-4 3-2 2-5-1-3-4L9 12c-3 2-6-1-4-3-1-3 2-5 4-4 2-2 5 1 3 4z" fill="#f7ecd0"/></g>`),
+  deck: sign(`<g stroke="${INK}" stroke-width="2.2"><rect x="6" y="8" width="17" height="25" rx="3" fill="#7a4fa0" transform="rotate(-14 14 20)"/><rect x="16" y="7" width="18" height="26" rx="3" fill="#f7ecd0" transform="rotate(9 25 20)"/></g><g transform="rotate(9 25 20)"><path d="M19 18a6 6 0 0 1 12 0c0 2.5-1 3.5-2.5 4.5V25h-7v-2.5C20 21.5 19 20.5 19 18z" fill="#6ea92c" stroke="${INK}" stroke-width="1.5"/><circle cx="22.7" cy="18.5" r="1.6" fill="${INK}"/><circle cx="27.3" cy="18.5" r="1.6" fill="${INK}"/></g>`),
+  crypt: sign(`<g stroke="${INK}" stroke-width="2.4"><path d="M8 35V16a12 12 0 0 1 24 0v19z" fill="#8d86a3"/><path d="M14 35V19a6 6 0 0 1 12 0v16z" fill="#2a1f33"/><path d="M4 35h32" stroke-width="4"/></g><circle cx="18" cy="23" r="1.5" fill="#b6f53c"/><circle cx="22.5" cy="23" r="1.5" fill="#b6f53c"/>`),
+  gate: sign(`<g stroke="${INK}" stroke-width="2.2"><path d="M5 10l10-4 10 4 10-4v24l-10 4-10-4-10 4z" fill="#e3cd9a"/><path d="M15 6v24M25 10v24" stroke-width="1.5"/></g><path d="M9 26c4-8 8 0 12-6s4-6 9-6" fill="none" stroke="#c0392b" stroke-width="2.5" stroke-dasharray="3 3.5"/>`),
+};

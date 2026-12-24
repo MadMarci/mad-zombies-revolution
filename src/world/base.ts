@@ -1,6 +1,6 @@
 import { Group, PointLight, Vector3 } from 'three';
 import type { UnitId } from '../game/units';
-import { Figure } from './figures';
+import { createFigure, type Figure } from './figure';
 import { bonePile, crate, deadTree, fence, fireBarrel, glowSprite, ground, groundGlow, mist, nightScene, prop, tombstone, turnTo } from './scenery';
 import { ball, box, cone, limb, seeded, tube, type Vec } from './shapes';
 import type { Place } from './stage';
@@ -119,7 +119,7 @@ export class Base implements Place {
   readonly signs = { crypt: new Vector3(-0.4, 0.2, 0.1), gate: new Vector3(6.1, 0.35, -0.6) };
   private readonly fire = fireBarrel([2.9, 0, 2.6]);
   private readonly fog = mist(8, 24, 14, 12);
-  private readonly hero = new Figure('held');
+  private readonly hero = createFigure('held');
   private readonly herd = new Group();
   private walkers: Walker[] = [];
 
@@ -172,7 +172,7 @@ export class Base implements Place {
   setHerd(units: UnitId[]): void {
     for (const { figure } of this.walkers) figure.dispose();
     this.walkers = units.map((unit, i) => {
-      const figure = new Figure(unit);
+      const figure = createFigure(unit);
       figure.root.position.set(-3 + i * 1.15, 0, 2.6 + (i % 2) * 1.1);
       figure.root.scale.setScalar(0.92);
       this.herd.add(figure.root);
