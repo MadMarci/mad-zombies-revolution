@@ -74,9 +74,9 @@ test('Karte: Level zeigt Zeiten und Särge, Gesperrtes bleibt zu, Ziehen verschi
   const [x, y] = [before.x + before.width / 2, before.y + before.height / 2];
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(x + 150, y, { steps: 5 });
+  await page.mouse.move(x - 150, y, { steps: 5 });
   await page.mouse.up();
-  await expect.poll(async () => (await spot.boundingBox())!.x).toBeGreaterThan(before.x + 60);
+  await expect.poll(async () => (await spot.boundingBox())!.x).toBeLessThan(before.x - 60);
   await expect(dialog).toHaveCount(0);
 
   // Fünf Etappen zu zehn Leveln, am Ende der letzten steht der Boss.

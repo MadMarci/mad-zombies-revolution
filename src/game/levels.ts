@@ -375,8 +375,8 @@ const SIDES: (Spot & { on: [RegionId, number] })[] = [
     kind: 'side',
     name: 'Die alte Gießerei',
     story: 'Der Ofen ist nie ausgegangen. Und der letzte Arbeiter hat nie Feierabend gemacht.',
-    after: ['kompanie-7'],
-    on: ['kompanie', 1],
+    after: ['klaerwerk'],
+    on: ['kanal', 1],
   },
 ];
 
