@@ -56,12 +56,18 @@ interface GroundOptions {
   grass: string[];
   /** Wo gewachsen ist (1) und wo blanke Erde liegt (0), in Weltkoordinaten. */
   growth: (x: number, z: number) => number;
+  /** Eigene Farben je Gegend, sonst gelten `dirt` und `grass` überall. */
+  zone?: (x: number, z: number) => { dirt: string[]; grass: string[] };
+  /** Kantenlänge der Textur in Pixeln, für große Böden höher. */
+  pixels?: number;
+  /** Malt zuletzt über den Boden, z. B. Wege. Zeichnet in Weltkoordinaten. */
+  paint?: (c: CanvasRenderingContext2D) => void;
 }
 
 /** Gemalter Boden aus vielen Pinselflecken, dazu Risse, Gras und Steine. */
-export function ground({ seed, size, dirt, grass, growth }: GroundOptions): Group {
+export function ground({ seed, size, dirt, grass, growth, zone, pixels: px = 1536, paint }: GroundOptions): Group {
   const random = seeded(seed);
-  const px = 1536;
+  const fine = px / 1536;
   const world = (v: number) => (v / px - 0.5) * size;
   const texture = canvasTexture(px, px, (c) => {
     c.fillStyle = dirt[0];
@@ -70,11 +76,12 @@ export function ground({ seed, size, dirt, grass, growth }: GroundOptions): Grou
       const x = random() * px;
       const y = random() * px;
       const grown = growth(world(x), world(y)) + (random() - 0.5) * 0.35 > 0.5;
-      const colors = grown ? grass : dirt;
+      const area = zone?.(world(x), world(y)) ?? { dirt, grass };
+      const colors = grown ? area.grass : area.dirt;
       c.globalAlpha = 0.1 + random() * 0.24;
       c.fillStyle = colors[Math.floor(random() * colors.length)];
       c.beginPath();
-      c.ellipse(x, y, 6 + random() * 38, 4 + random() * 18, random() * 3, 0, 7);
+      c.ellipse(x, y, (6 + random() * 38) * fine, (4 + random() * 18) * fine, random() * 3, 0, 7);
       c.fill();
     }
     c.lineCap = 'round';
@@ -99,6 +106,10 @@ export function ground({ seed, size, dirt, grass, growth }: GroundOptions): Grou
         angle += (random() - 0.5) * 1.5;
       }
     }
+    if (!paint) return;
+    c.globalAlpha = 1;
+    c.setTransform(px / size, 0, 0, px / size, px / 2, px / 2);
+    paint(c);
   });
   const group = new Group();
   const plane = new Mesh(new PlaneGeometry(size, size), new MeshStandardMaterial({ map: texture, roughness: 1 }));
@@ -134,7 +145,9 @@ export function ground({ seed, size, dirt, grass, growth }: GroundOptions): Grou
   return group;
 }
 
-export const tombstone = (at: Vec, turn: number, variant: number) => {
+export const tombstone = (at: Vec, turn: number, variant: number) => prop(tombstoneShapes(variant), at, turn);
+
+export function tombstoneShapes(variant: number): BufferGeometry[] {
   const stone = 0x6f7a7c;
   const shapes =
     variant % 3 === 0
@@ -146,11 +159,13 @@ export const tombstone = (at: Vec, turn: number, variant: number) => {
           box([0.26, 0.05, 0.03], [0, 0.42, 0.12], 0x343b3d, [0.08, 0, 0]),
         ];
   shapes.push(ball(0.42, [0, 0, 0.1], [1.1, 0.28, 0.9], 0x3b3527));
-  return prop(shapes, at, turn);
-};
+  return shapes;
+}
 
 /** Kahler Baum mit krummen Ästen. */
-export function deadTree(at: Vec, seed: number, scale = 1): Group {
+export const deadTree = (at: Vec, seed: number, scale = 1): Group => prop(treeShapes(seed), at, 0, scale);
+
+export function treeShapes(seed: number): BufferGeometry[] {
   const random = seeded(seed);
   const shapes: BufferGeometry[] = [];
   const grow = (from: Vec, dir: Vec, length: number, r: number, depth: number) => {
@@ -166,7 +181,7 @@ export function deadTree(at: Vec, seed: number, scale = 1): Group {
   };
   grow([0, 0, 0], [0.12, 0.98, 0], 1.3, 0.17, 3);
   for (let i = 0; i < 4; i++) shapes.push(limb([0, 0.2, 0], [Math.cos(i * 1.6) * 0.5, 0, Math.sin(i * 1.6) * 0.5], 0.08, 0x3a3336));
-  return prop(shapes, at, 0, scale);
+  return shapes;
 }
 
 export function ruinWall(length: number, at: Vec, turn: number, seed: number): Group {
@@ -183,7 +198,9 @@ export function ruinWall(length: number, at: Vec, turn: number, seed: number): G
   return prop(shapes, at, turn);
 }
 
-export function fence(length: number, at: Vec, turn: number): Group {
+export const fence = (length: number, at: Vec, turn: number): Group => prop(fenceShapes(length), at, turn);
+
+export function fenceShapes(length: number): BufferGeometry[] {
   const iron = 0x33373c;
   const shapes: BufferGeometry[] = [
     box([length, 0.06, 0.06], [0, 0.35, 0], iron),
@@ -192,7 +209,7 @@ export function fence(length: number, at: Vec, turn: number): Group {
   for (let x = -length / 2; x <= length / 2 + 0.01; x += 0.34) {
     shapes.push(tube(0.03, 0.03, 1.15, [x, 0.57, 0], iron, [0, 0, 0], 5), cone(0.06, 0.18, [x, 1.22, 0], iron, [0, 0, 0], 4));
   }
-  return prop(shapes, at, turn);
+  return shapes;
 }
 
 export const crate = (at: Vec, turn: number, scale = 1) =>
