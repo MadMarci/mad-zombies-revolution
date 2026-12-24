@@ -23,6 +23,8 @@ const OUTLINE = 0.03;
 /** Auftauchen: so lange unter der Erde, so lange im Sprung, in Sekunden. */
 const UNDERGROUND = 0.28;
 const LEAP = 0.42;
+/** Schneller läuft kein Gang ab, sonst schlackert der Kopf. Ein leichtes Rutschen fällt weniger auf. */
+const MAX_PACE = 1.5;
 /** So schnell geht eine abgebrochene Bewegung in die nächste über. */
 const FADE_SECONDS = 0.15;
 
@@ -217,7 +219,7 @@ export class ModelFigure implements Figure {
       this.speed += (now - this.speed) * Math.min(1, dt * 8);
       this.lastPlace.copy(position);
     }
-    return Math.max(0.3, this.speed / (this.stride * scale.z));
+    return Math.min(MAX_PACE, Math.max(0.3, this.speed / (this.stride * scale.z)));
   }
 
   dispose(): void {
