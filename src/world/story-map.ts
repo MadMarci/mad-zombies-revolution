@@ -15,9 +15,10 @@ import {
 } from 'three';
 import { LEVELS, TEASERS, type PlaceId } from '../game/levels';
 import { createFigure } from './figure';
-import { bonePile, crate, deadTree, fence, fireBarrel, glowSprite, ground, groundGlow, mist, nightScene, prop, ruinWall, tombstone, turnTo } from './scenery';
-import { ball, box, cone, limb, ring, seeded, tube, type Vec } from './shapes';
+import { bonePile, crate, fireBarrel, glowSprite, ground, groundGlow, mist, nightScene, prop, turnTo } from './scenery';
+import { ball, box, cone, limb, ring, tube, type Vec } from './shapes';
 import type { Place, Stage } from './stage';
+import { bats, dressMap, forest, paintRoads, zoneAt } from './story-map-decor';
 
 /** Wo die Kreise auf der Karte liegen, als x und z in der Welt. Neue Orte brauchen hier einen Platz. */
 export const SPOTS: Record<PlaceId, [number, number]> = {
@@ -41,12 +42,17 @@ const TRAIL: Record<TrailLook, number> = { walked: 0xa6ee3f, open: 0xffe9b8, clo
 
 const at = (id: PlaceId): Vector3 => new Vector3(SPOTS[id][0], 0, SPOTS[id][1]);
 
-/** Punkte eines Wegs in leichtem Bogen, mit Abstand zu den Kreisen. */
-function trailPoints(from: PlaceId, to: PlaceId, bend: number): Vector3[] {
+/** Leicht gebogener Weg zwischen zwei Orten. */
+function trailCurve(from: PlaceId, to: PlaceId, bend: number): QuadraticBezierCurve3 {
   const [a, b] = [at(from), at(to)];
   const side = new Vector3(a.z - b.z, 0, b.x - a.x).normalize();
   const middle = a.clone().add(b).multiplyScalar(0.5).addScaledVector(side, bend);
-  const curve = new QuadraticBezierCurve3(a, middle, b);
+  return new QuadraticBezierCurve3(a, middle, b);
+}
+
+/** Punkte eines Wegs, mit Abstand zu den Kreisen. */
+function trailPoints(curve: QuadraticBezierCurve3): Vector3[] {
+  const { v0: a, v2: b } = curve;
   const steps = Math.round(curve.getLength() / 0.52);
   return curve.getSpacedPoints(steps).filter((p) => p.distanceTo(a) > 0.95 && p.distanceTo(b) > 0.95);
 }
@@ -355,22 +361,6 @@ const castle = () => {
   return group;
 };
 
-/** Kahle Bäume überall dort, wo kein Weg und kein Wahrzeichen ist. */
-function forest(keepFree: Vector3[]): Group {
-  const random = seeded(77);
-  const group = new Group();
-  const trunks: Vector3[] = [];
-  for (let tries = 0; tries < 900 && trunks.length < 34; tries++) {
-    const p = new Vector3((random() - 0.5) * 50, 0, -9.5 + random() * 18.5);
-    // Die Kamera schaut schräg: Ein Baum verdeckt auch, was ein Stück hinter ihm liegt.
-    const covers = (k: Vector3) => Math.hypot(k.x - p.x, k.z - Math.min(p.z, Math.max(p.z - 2.6, k.z))) < 1.7;
-    if (keepFree.some(covers) || trunks.some((k) => k.distanceTo(p) < 1.7)) continue;
-    trunks.push(p);
-    group.add(deadTree([p.x, 0, p.z], tries + 1, 0.75 + random() * 0.6));
-  }
-  return group;
-}
-
 const VIEW = 13.6;
 /** Handy im Querformat. */
 const isLow = () => window.innerHeight < 480;
@@ -384,7 +374,8 @@ export class StoryMap implements Place {
   private readonly trails = new Map<string, Trail>();
   private readonly hero = createFigure('held');
   private heroGoal = new Vector3();
-  private readonly fires = [fireBarrel([-9.4, 0, -3.2]), fireBarrel([8.2, 0, -4.4])];
+  private readonly fires = [fireBarrel([-10, 0, -3.1]), fireBarrel([8.9, 0, -4.1])];
+  private readonly bats = [bats([15.2, 4.2, -2.4], 6, 3, 3), bats([-4, 4.6, -4.4], 4, 2.4, 8), bats([-17, 3, -2], 4, 2.4, 5)];
   private readonly fog = mist(12, 46, 16, 9);
   private readonly bubbles: { drop: ReturnType<typeof glowSprite>; phase: number; at: Vec }[] = [];
 
@@ -392,9 +383,12 @@ export class StoryMap implements Place {
     const { scene } = this;
     const canal: [number, number][] = [[-9.9, 4.3], [-7.6, 5.5], [-4.2, 6.1], [-0.6, 6.3], [3, 5.8], [5.8, 6.4], [9.4, 6.1]];
     const occupied = [...Object.values(SPOTS).map(([x, z]) => new Vector3(x, 0, z)), ...canal.map(([x, z]) => new Vector3(x, 0, z))];
+    const roads: Vector3[][] = [];
     [...LEVELS, ...TEASERS].forEach((place, i) => {
       for (const before of place.after) {
-        const points = trailPoints(before, place.id, i % 2 ? 0.8 : -0.8);
+        const curve = trailCurve(before, place.id, i % 2 ? 0.8 : -0.8);
+        const points = trailPoints(curve);
+        roads.push(curve.getSpacedPoints(Math.round(curve.getLength() / 0.27)));
         const trail = new Trail(points);
         this.trails.set(`${before}>${place.id}`, trail);
         occupied.push(...points);
@@ -405,6 +399,7 @@ export class StoryMap implements Place {
     for (const { position } of landmarks) {
       occupied.push(position.clone(), position.clone().add(new Vector3(1.8, 0, 0)), position.clone().add(new Vector3(-1.8, 0, 0)));
     }
+    const dressing = dressMap();
     occupied.push(new Vector3(0.4, 0, 1));
 
     const near = (x: number, z: number) => Math.min(...occupied.map((p) => Math.hypot(p.x - x, p.z - z)));
@@ -412,9 +407,11 @@ export class StoryMap implements Place {
       ground({
         seed: 21,
         size: 64,
-        dirt: ['#544b60', '#64596c', '#453d52', '#6c6070'],
-        grass: ['#2c4450', '#36565a', '#263848', '#41604f', '#3d3a5c'],
+        pixels: 2560,
+        ...zoneAt(0, 0),
+        zone: zoneAt,
         growth: (x, z) => near(x, z) / 2.6,
+        paint: (c) => paintRoads(c, roads),
       }),
       ribbon(canal, 0.82, 0.01, 0x15131c),
       ribbon(canal, 0.62, 0.02, 0x4fa32a),
@@ -422,7 +419,8 @@ export class StoryMap implements Place {
       pool([9.4, 0, 6.2], 1.7),
       ...landmarks,
       basins(),
-      forest(occupied),
+      ...dressing.objects,
+      forest([...occupied, ...dressing.keepFree]),
       // Stimmung je Revier: Gift unten, Glut oben, Blut am Schloss
       ...([[-1, 5.6, 0x4fdc2a, 9], [9, 5.6, 0x4fdc2a, 9], [2, -4.4, 0xff7a2a, 9], [10, -4.6, 0xff5a2a, 9], [15, -1, 0xc02a5a, 11], [-15, 1, 0x7a5aff, 9]] as const).map(
         ([x, z, color, size]) => {
@@ -431,14 +429,6 @@ export class StoryMap implements Place {
           return tint;
         },
       ),
-      tombstone([-17.6, 0, 0], 0.3, 1),
-      tombstone([-18, 0, 2.2], 0.2, 0),
-      tombstone([-13.4, 0, 1.6], -0.2, 2),
-      tombstone([-17.2, 0, 3.8], 0.3, 1),
-      tombstone([-14, 0, 3.9], -0.1, 3),
-      fence(3.2, [-15.6, 0, -2.6], 0.05),
-      fence(2.6, [7.9, 0, -5.4], 0.1),
-      ruinWall(3, [-7.6, 0, -4.8], 0.1, 5),
       crate([3.6, 0, -5.2], 0.4, 0.8),
       crate([4, 0, -4.5], 1, 0.55),
       bonePile([-9.7, 0, -0.6]),
@@ -446,6 +436,7 @@ export class StoryMap implements Place {
       this.fog.object,
       this.hero.root,
       ...this.fires.map((fire) => fire.object),
+      ...this.bats.map((flock) => flock.object),
     );
     for (const [x, y, z, color] of [[-9.2, 1, 4.8, 0x86f046], [9.6, 1.2, 5.6, 0x86f046], [15.2, 1.6, -0.6, 0xff4a6a]]) {
       const light = new PointLight(color, 16, 7, 1.6);
@@ -470,7 +461,7 @@ export class StoryMap implements Place {
   center(x: number): void {
     const { innerWidth: w, innerHeight: h } = window;
     const half = Math.max(this.width / 2, (this.height / 2) * (w / h));
-    const edge = Math.max(0, 19 - half);
+    const edge = Math.max(0, 20.5 - half);
     this.target.x = Math.min(edge, Math.max(-edge, x));
     this.target.z = isLow() ? 0.5 : -0.5;
     this.stage.setInsets(0, 0);
@@ -510,6 +501,7 @@ export class StoryMap implements Place {
     this.hero.walking += ((far > 0.05 ? 1 : 0) - this.hero.walking) * Math.min(1, dt * 8);
     this.hero.update(dt, time);
     for (const fire of this.fires) fire.update(time);
+    for (const flock of this.bats) flock.update(time);
     this.fog.update(dt);
     for (const { drop, phase, at: spot } of this.bubbles) {
       const t = (time * 0.45 + phase) % 1;
