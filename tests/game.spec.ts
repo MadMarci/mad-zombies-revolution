@@ -107,6 +107,7 @@ test('ganzer Kampf: Sieg bringt Sarg und neuen Zombie, beides bleibt gespeichert
     cleared: 0,
     collection: ['schlurfer', 'schlammwanst', 'siffer', 'knochenschuetze'],
     deck: { schlammwanst: 5, siffer: 5, knochenschuetze: 5 },
+    dry: 5, // im Sarg liegt sicher ein seltener, neuer Zombie: das vollste Fenster
   });
   await startLevel(page, 'Das Massengrab');
   await page.getByRole('button', { name: 'Tempo x2' }).click();
@@ -125,7 +126,7 @@ test('ganzer Kampf: Sieg bringt Sarg und neuen Zombie, beides bleibt gespeichert
   await expect(result.getByRole('heading', { name: 'Sieg!' })).toBeVisible();
   await result.getByRole('button', { name: /sarg öffnen/ }).click();
   await expect(result).toContainText('Grabenbrecher schließt sich dir an');
-  await expect(result.locator('.loot-list li')).not.toHaveCount(0);
+  await expect(result.locator('.loot-list')).toContainText('Neu im Deck!');
   await expect(result.getByRole('button', { name: 'Zur Karte' })).toBeInViewport({ ratio: 0.95 });
   await page.getByRole('button', { name: 'Zur Karte' }).click();
   await expect(page.locator('[data-spot="massengrab"]')).toContainText('Bestzeit');
