@@ -9,7 +9,7 @@ import { storeSave } from '../game/save';
 import { UNITS, type UnitId } from '../game/units';
 import type { Game, ScreenName } from '../main';
 import { tileKey, toWorld, type TileLook } from '../world/battlefield';
-import { ATTACKS, AURA, FIELD, SPECIALS, type Blow } from '../world/attacks';
+import { ATTACKS, AURAS, FIELD, SPECIALS, type Blow } from '../world/attacks';
 import { Marks } from '../world/effects';
 import { createFigure, sizeOf, type Figure } from '../world/figure';
 import { turnTo } from '../world/scenery';
@@ -27,6 +27,8 @@ interface View {
   figure: Figure;
   bar: HTMLElement;
   marks: Marks;
+  /** Von hier wurde er zuletzt geworfen. */
+  thrownFrom?: Vector3;
   /** Zuletzt gezeigte Werte, damit nur Änderungen die Seite anfassen. */
   shown: string;
 }
@@ -290,7 +292,10 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
       const view = views.get(fighter.id) ?? addView(fighter);
       const { root: body } = view.figure;
       const goal = toWorld(fighter.x, fighter.y);
-      body.position.lerp(goal, 1 - Math.exp(-16 * dt));
+      if (fighter.air > 0 && view.thrownFrom) {
+        const flown = Math.min(1, 1 - fighter.air / RULES.airSeconds);
+        body.position.lerpVectors(view.thrownFrom, goal, flown).setY(Math.sin(flown * Math.PI) * 2.4);
+      } else body.position.lerp(goal, 1 - Math.exp(-16 * dt));
       const target = battle.get(fighter.target);
       if (target) {
         const to = toWorld(target.x, target.y);
@@ -300,7 +305,8 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
       figure.walking += ((fighter.moving ? 1 : 0) - figure.walking) * Math.min(1, dt * 10);
       if (fighter.taunting > 0) figure.puff = 0.8;
       figure.update(dt, time);
-      view.marks.show(fighter.stun > 0, fighter.marked, fighter.taunting > 0, time);
+      const aura = fighter.taunting > 0 ? AURAS.taunt : fighter.encore > 0 ? AURAS.encore : null;
+      view.marks.show({ stunned: fighter.stun > 0, marked: fighter.marked, shielded: fighter.shield > 0, aura }, time);
       renderBar(fighter, view);
     }
     for (const [id, view] of views) {
@@ -325,7 +331,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
     const bar = html(`<div class="bar side-${fighter.side}"><i class="hp"></i><i class="charge"></i></div>`);
     field.actors.add(figure.root);
     find('.bars').append(bar);
-    const marks = new Marks(AURA / scaleOf(fighter));
+    const marks = new Marks(FIELD / scaleOf(fighter));
     figure.root.add(marks.object);
     const view = { side: fighter.side, figure, bar, marks, shown: '' };
     views.set(fighter.id, view);
@@ -347,7 +353,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
     const special = UNITS[fighter.type].special;
     const hp = Math.round((fighter.hp / fighter.maxHp) * 100);
     const charge = special ? Math.min(100, Math.round((fighter.charge / special.charge) * 100)) : 0;
-    const states = `${fighter.poison ? ' poisoned' : ''}${fighter.marked ? ' marked' : ''}${fighter.stun > 0 ? ' stunned' : ''}`;
+    const states = `${fighter.poison ? ' poisoned' : ''}${fighter.marked ? ' marked' : ''}${fighter.stun > 0 ? ' stunned' : ''}${fighter.bleeding ? ' bleeding' : ''}`;
     const shown = `${hp}|${charge}|${states}`;
     if (shown === view.shown) return;
     view.shown = shown;
@@ -457,7 +463,10 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
         const fighter = battle.get(event.fighter);
         if (!fighter) return;
         const { figure } = views.get(fighter.id) ?? addView(fighter);
-        if (fighter.side === 'b' && battle.phase === 'fight') {
+        if (event.raised) {
+          fx.puddle(figure.root.position, 0xc06aff, 1.6, 900, 0.6);
+          fx.burst(figure.root.position.clone().setY(0.4), 0xc06aff, 12, 1.4);
+        } else if (fighter.side === 'b' && battle.phase === 'fight') {
           fx.shockwave(figure.root.position, 0xff5a3c, 1);
           say(`Der Gegner setzt nach: ${UNITS[fighter.type].name}`);
         }
@@ -510,9 +519,39 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
         });
         break;
       }
+      case 'throw': {
+        const view = views.get(event.fighter);
+        if (!view) return;
+        view.thrownFrom = toWorld(event.fromX, event.fromY);
+        fx.burst(view.thrownFrom.clone().setY(0.3), 0xa08a66, 8, 1);
+        void stage.wait(RULES.airSeconds * 1000).then(() => {
+          const at = view.figure.root.position;
+          fx.shockwave(at, 0xffd9a0, 1.1, 350);
+          fx.burst(at.clone().setY(0.2), 0xa08a66, 12, 1.2);
+        });
+        break;
+      }
+      case 'survive': {
+        const view = views.get(event.fighter);
+        if (!view) return;
+        label(view, 'Hält noch!');
+        fx.burst(chest(view), 0xe8dcb0, 14, 1.4);
+        break;
+      }
+      case 'heal': {
+        const view = views.get(event.fighter);
+        if (!view) return;
+        fx.burst(chest(view), 0x7dffb0, 6, 0.9);
+        float(view, `+${Math.round(event.amount)}`, 'number heal');
+        break;
+      }
       case 'hurt': {
         const view = views.get(event.fighter);
         if (!view) return;
+        if (event.cause === 'bleed') {
+          fx.burst(chest(view), 0xb0122a, 3, 0.6);
+          return;
+        }
         if (event.cause === 'poison') {
           fx.burst(chest(view), 0x9be84a, 1, 0.4);
           return;

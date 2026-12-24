@@ -44,6 +44,40 @@ export interface Perks {
   lastBlast?: boolean;
   /** Gift für alle, die seine Explosion trifft. */
   blastPoison?: number;
+  /** So viele Kameraden wirft er auf einmal. */
+  throws?: number;
+  /** Wirft stattdessen einen Gegner so viele Felder zurück. */
+  hurl?: number;
+  /** So viele Klingen treffen alle dasselbe Ziel. */
+  focus?: number;
+  /** So viele Angriffe lang bluten Getroffene. */
+  bleed?: number;
+  /** Sekunden, in denen Gefallene wieder aufstehen. */
+  encore?: number;
+  /** Heilung fürs Team in seiner Nähe, sooft dabei jemand fällt. */
+  gloat?: number;
+  /** Zusätzlicher Schadensanteil gegen Ziele, die bluten. */
+  butcher?: number;
+  /** Heilung je Gefallenem durch Ersatzteile. */
+  scrap?: number;
+  /** Anteil des Lebens, mit dem er den ersten tödlichen Treffer übersteht. */
+  stitches?: number;
+  /** So viele Verbündete lädt Starkstrom auf. */
+  jolts?: number;
+  /** Heilung für jeden, den Starkstrom auflädt. */
+  defib?: number;
+  /** Sekunden, die sein Special Gegner in der Nähe betäubt. */
+  shock?: number;
+  /** Heilung durch den Tiefen Biss, als Anteil des Schadens: er selbst und Verbündete in der Nähe. */
+  drain?: number;
+  toast?: number;
+  /** Stärke und Reichweite des Schilds. */
+  ward?: number;
+  wardRadius?: number;
+  /** Totenklage markiert, wen sie trifft. */
+  dirge?: boolean;
+  /** Ladungen, die Totenklage Verbündeten in der Nähe gibt. */
+  echo?: number;
 }
 
 interface PathStage {
@@ -174,6 +208,150 @@ export const PATHS: Record<TrainableId, Record<PathId, Path>> = {
       },
     },
   },
+  eisenkarl: {
+    a: {
+      name: 'Doppelwurf',
+      stages: {
+        2: { text: 'Wirft zwei Kameraden auf einmal.', perks: { throws: 2 } },
+        3: { text: 'Wirft drei Kameraden auf einmal.', perks: { throws: 3 } },
+      },
+    },
+    b: {
+      name: 'Kraftakt',
+      stages: {
+        2: { text: 'Wirft stattdessen seinen Gegner weit zurück und betäubt ihn kurz. Braucht keine Kameraden mehr.', perks: { hurl: 2.5 } },
+        3: { text: 'Wirft seinen Gegner fast bis ans andere Ende.', perks: { hurl: 4 } },
+      },
+    },
+  },
+  messerjule: {
+    a: {
+      name: 'Volltreffer',
+      stages: {
+        2: { text: 'Alle drei Klingen treffen dasselbe Ziel.', perks: { focus: 3 } },
+        3: { text: 'Fünf Klingen treffen dasselbe Ziel.', perks: { focus: 5 } },
+      },
+    },
+    b: {
+      name: 'Scharfe Klingen',
+      stages: {
+        2: { text: 'Getroffene bluten 7 statt 4 Angriffe lang.', perks: { bleed: 7 } },
+        3: { text: 'Getroffene bluten 11 statt 4 Angriffe lang.', perks: { bleed: 11 } },
+      },
+    },
+  },
+  traenenclown: {
+    a: {
+      name: 'Zugabe',
+      stages: {
+        2: { text: 'Der Letzte Lacher wirkt 8 statt 5 Sekunden.', perks: { encore: 8 } },
+        3: { text: 'Der Letzte Lacher wirkt 12 statt 5 Sekunden.', perks: { encore: 12 } },
+      },
+    },
+    b: {
+      name: 'Schadenfreude',
+      stages: {
+        2: { text: 'Sooft beim Letzten Lacher ein Kamerad fällt, heilt das Team in der Nähe um 15.', perks: { gloat: 15 } },
+        3: { text: 'Sooft beim Letzten Lacher ein Kamerad fällt, heilt das Team in der Nähe um 30.', perks: { gloat: 30 } },
+      },
+    },
+  },
+  saegeschwester: {
+    a: {
+      name: 'Kreissäge',
+      stages: {
+        2: { text: 'Amputation trifft auch Gegner direkt neben dem Ziel.', perks: { cleave: 1 } },
+        3: { text: 'Amputation fegt durch eine noch größere Gruppe.', perks: { cleave: 1.5 } },
+      },
+    },
+    b: {
+      name: 'Nachbehandlung',
+      stages: {
+        2: { text: '50 % mehr Schaden gegen Ziele, die schon bluten.', perks: { butcher: 0.5 } },
+        3: { text: 'Doppelter Schaden gegen Ziele, die schon bluten.', perks: { butcher: 1 } },
+      },
+    },
+  },
+  flickenmann: {
+    a: {
+      name: 'Ersatzlager',
+      stages: {
+        2: { text: 'Ersatzteile heilen 60 statt 40 je Gefallenem.', perks: { scrap: 60 } },
+        3: { text: 'Ersatzteile heilen 90 statt 40 je Gefallenem.', perks: { scrap: 90 } },
+      },
+    },
+    b: {
+      name: 'Doppelt genäht',
+      stages: {
+        2: { text: 'Übersteht den ersten tödlichen Treffer mit 30 % Leben.', perks: { stitches: 0.3 } },
+        3: { text: 'Übersteht den ersten tödlichen Treffer mit 60 % Leben.', perks: { stitches: 0.6 } },
+      },
+    },
+  },
+  schocker: {
+    a: {
+      name: 'Ringleitung',
+      stages: {
+        2: { text: 'Starkstrom lädt zwei Verbündete auf und heilt sie um 25.', perks: { jolts: 2, defib: 25 } },
+        3: { text: 'Starkstrom lädt drei Verbündete auf und heilt sie um 45.', perks: { jolts: 3, defib: 45 } },
+      },
+    },
+    b: {
+      name: 'Kurzschluss',
+      stages: {
+        2: { text: 'Starkstrom betäubt außerdem alle Gegner in seiner Nähe für 1 Sekunde.', perks: { shock: 1 } },
+        3: { text: 'Starkstrom betäubt außerdem alle Gegner in seiner Nähe für 2 Sekunden.', perks: { shock: 2 } },
+      },
+    },
+  },
+  aderlasser: {
+    a: {
+      name: 'Blutdurst',
+      stages: {
+        2: { text: 'Tiefer Biss heilt ihn um den ganzen Schaden.', perks: { drain: 1 } },
+        3: { text: 'Tiefer Biss heilt ihn um das Eineinhalbfache des Schadens.', perks: { drain: 1.5 } },
+      },
+    },
+    b: {
+      name: 'Umtrunk',
+      stages: {
+        2: { text: 'Tiefer Biss heilt auch Verbündete in der Nähe, um ein Drittel des Schadens.', perks: { toast: 0.33 } },
+        3: { text: 'Tiefer Biss heilt Verbündete in der Nähe um zwei Drittel des Schadens.', perks: { toast: 0.67 } },
+      },
+    },
+  },
+  grufthueter: {
+    a: {
+      name: 'Eichensarg',
+      stages: {
+        2: { text: 'Der Schild fängt 65 statt 40 Schaden ab.', perks: { ward: 65 } },
+        3: { text: 'Der Schild fängt 95 statt 40 Schaden ab.', perks: { ward: 95 } },
+      },
+    },
+    b: {
+      name: 'Familiengruft',
+      stages: {
+        2: { text: 'Der Schild reicht deutlich weiter.', perks: { wardRadius: 3.5 } },
+        3: { text: 'Der Schild reicht übers ganze Feld.', perks: { wardRadius: 12 } },
+      },
+    },
+  },
+  klagefrau: {
+    a: {
+      name: 'Markerschütternd',
+      stages: {
+        2: { text: 'Totenklage betäubt alle Getroffenen für 1 Sekunde.', perks: { shock: 1 } },
+        3: { text: 'Totenklage betäubt alle Getroffenen für 2 Sekunden.', perks: { shock: 2 } },
+      },
+    },
+    b: {
+      name: 'Grabgesang',
+      stages: {
+        2: { text: 'Totenklage markiert alle Getroffenen: Der nächste Treffer macht 50 % mehr Schaden.', perks: { dirge: true } },
+        3: { text: 'Totenklage markiert alle Getroffenen und gibt Verbündeten in der Nähe zwei Ladungen.', perks: { dirge: true, echo: 2 } },
+      },
+    },
+  },
 };
 
 /** Jede Stufe bringt außerdem etwas mehr Leben und Schaden. */
@@ -205,5 +383,5 @@ export function powerOf(type: UnitId, upgrade?: Upgrade): Power {
 }
 
 /** Seltene findet man weniger oft, darum brauchen sie weniger Exemplare. */
-const RARE: UnitId[] = ['rohrkriecher', 'blindgaenger', 'schlot'];
+const RARE: UnitId[] = ['rohrkriecher', 'blindgaenger', 'schlot', 'traenenclown', 'schocker', 'klagefrau'];
 export const copiesFor = (type: UnitId, stage: 2 | 3): number => (RARE.includes(type) ? { 2: 5, 3: 15 } : { 2: 10, 3: 30 })[stage];

@@ -32,10 +32,12 @@ export function openRules(): void {
       <li><b>Nachsetzen:</b> Unten rücken Zombies nach, höchstens ${HAND_SIZE} auf einmal. Setz sie jederzeit auf ein freies Feld.</li>
       <li><b>Verloren:</b> Sobald eine Seite keinen Zombie mehr auf dem Feld hat, ist der Kampf sofort vorbei. Setz also nach, bevor dein letzter fällt.</li>
       <li><b>Danach:</b> Wer überlebt, ist sofort wieder bereit. Gefallene wachsen in ihrer Kaserne nach, solange springen Schlurfer ein.</li>
-      <li><b>Tank:</b> Wer direkt hinter Schlammwanst steht, kann nicht einzeln angegriffen werden.</li>
+      <li><b>Tank:</b> Wer direkt hinter einem Tank wie Schlammwanst steht, kann nicht einzeln angegriffen werden.</li>
       <li><b>Gift (grüner Balkenrand):</b> schadet über Zeit und springt beim Tod auf Nachbarn über.</li>
       <li><b>Glühender Boden:</b> Nach Schlots Ausbruch verbrennen Gegner, die darauf stehen. Wer Schlot im Nahkampf schlägt, verbrennt sich auch.</li>
       <li><b>Markiert (roter Balkenrand):</b> der nächste Treffer macht 50 % mehr Schaden.</li>
+      <li><b>Blutung (roter Tropfen):</b> Jeder eigene Angriff kostet den Getroffenen etwas Leben, bis die Wunde zu ist.</li>
+      <li><b>Schild (blaue Blase):</b> fängt Treffer ab, bis er aufgebraucht ist. Gift und Blutung gehen hindurch.</li>
       <li><b>Seuchennebel:</b> schadet nach ${RULES.fogSeconds / 60} Minuten allen, jede Sekunde stärker.</li>
     </ul>`,
   );

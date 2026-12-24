@@ -29,6 +29,25 @@ export const RULES = {
   eruptionDamage: 20,
   emberSeconds: 6,
   emberPerSecond: 5,
+  /** Blutung: So viel kostet jeder eigene Angriff, so viele Angriffe lang. */
+  bleedDamage: 6,
+  bleedStrikes: 4,
+  /** Wen Eisenkarl noch heben kann, als Radius des Zombies, und wie weit weg er stehen darf. */
+  throwSize: 0.35,
+  throwReach: 2,
+  airSeconds: 0.55,
+  encoreRadius: 2.5,
+  encoreSeconds: 5,
+  /** Anteil des Lebens, mit dem Gefallene als Schlurfer aufstehen. */
+  encoreHealth: 0.6,
+  /** Ersatzteile: So weit sucht der Flickenmann, so viele trägt er höchstens, so viel heilt jedes. */
+  scrapRadius: 3,
+  maxScraps: 4,
+  scrapHeal: 40,
+  /** So weit reichen Starkstrom, Totenklage und Umtrunk. */
+  helpRadius: 3,
+  wardRadius: 2.2,
+  ward: 40,
   /** Ab hier schadet der Seuchennebel allen, jede Sekunde etwas mehr. */
   fogSeconds: 180,
 };
@@ -58,6 +77,20 @@ export interface Fighter {
   marked: boolean;
   stun: number;
   taunting: number;
+  /** So viele eigene Angriffe lang blutet er noch. */
+  bleeding: number;
+  /** Fliegt noch so viele Sekunden durch die Luft. */
+  air: number;
+  /** Lässt noch so viele Sekunden Gefallene in der Nähe aufstehen. */
+  encore: number;
+  /** Ist schon einmal wieder aufgestanden, das klappt nur einmal. */
+  raised: boolean;
+  /** Fängt noch so viel Schaden ab. */
+  shield: number;
+  /** Gefallene in der Nähe, aus denen er sich flicken kann. */
+  scraps: number;
+  /** Hat den einen tödlichen Treffer schon überstanden. */
+  stitched: boolean;
 }
 
 /** Glühender Boden, schadet nur den Gegnern von `side`. */
@@ -77,15 +110,20 @@ interface SideState {
   refillTotal: number;
 }
 
-export type Cause = 'hit' | 'poison' | 'blast' | 'fog' | 'burn';
+export type Cause = 'hit' | 'poison' | 'blast' | 'fog' | 'burn' | 'bleed';
 
 export type SimEvent =
-  | { type: 'spawn'; fighter: number }
+  | { type: 'spawn'; fighter: number; /** Stand gerade wieder auf. */ raised?: boolean }
   | { type: 'attack'; fighter: number; target: number; ranged: boolean }
   | { type: 'special'; fighter: number; target: number | null; /** Weiteres Ziel desselben Specials. */ again?: boolean }
   /** Trifft auch andere um das Ziel herum, Radius in Feldern. */
   | { type: 'splash'; x: number; y: number; radius: number; kind: 'poison' | 'force' }
   | { type: 'burrow'; fighter: number; fromX: number; fromY: number }
+  /** Fliegt von hier zu seinem neuen Platz. */
+  | { type: 'throw'; fighter: number; fromX: number; fromY: number }
+  /** Hat einen tödlichen Treffer überstanden. */
+  | { type: 'survive'; fighter: number }
+  | { type: 'heal'; fighter: number; amount: number }
   | { type: 'hurt'; fighter: number; amount: number; cause: Cause }
   | { type: 'death'; fighter: number }
   | { type: 'draw'; side: Side }
@@ -167,7 +205,7 @@ export class Battle {
     const unit = state.hand[index];
     if (this.phase === 'over' || !unit || !this.isFree(side, cell)) return false;
     state.hand.splice(index, 1);
-    this.spawn(side, unit, cell);
+    this.spawn(side, unit, cellCenter(side, cell));
     return true;
   }
 
@@ -191,14 +229,14 @@ export class Battle {
     this.events.push({ type: 'start' });
   }
 
-  private spawn(side: Side, type: UnitId, cell: Cell): void {
+  private spawn(side: Side, type: UnitId, at: { x: number; y: number }, raised = false): void {
     const { data } = this.power(side, type);
-    const hp = Math.round(data.hp * this.health[side]);
+    const hp = Math.round(data.hp * this.health[side] * (raised ? RULES.encoreHealth : 1));
     const fighter: Fighter = {
       id: this.nextId++,
       side,
       type,
-      ...cellCenter(side, cell),
+      ...at,
       hp,
       maxHp: hp,
       charge: data.special?.ready ? data.special.charge : 0,
@@ -210,9 +248,16 @@ export class Battle {
       marked: false,
       stun: 0,
       taunting: 0,
+      bleeding: 0,
+      air: 0,
+      encore: 0,
+      raised,
+      shield: 0,
+      scraps: 0,
+      stitched: false,
     };
     this.fighters.push(fighter);
-    this.events.push({ type: 'spawn', fighter: fighter.id });
+    this.events.push({ type: 'spawn', fighter: fighter.id, ...(raised && { raised }) });
   }
 
   /** Holt die Ereignisse seit dem letzten Aufruf ab. */
@@ -291,6 +336,11 @@ export class Battle {
   private act(f: Fighter): void {
     f.moving = false;
     f.taunting = Math.max(0, f.taunting - STEP);
+    f.encore = Math.max(0, f.encore - STEP);
+    if (f.air > 0) {
+      f.air = Math.max(0, f.air - STEP);
+      return;
+    }
     if (f.stun > 0) {
       f.stun -= STEP;
       return;
@@ -299,7 +349,7 @@ export class Battle {
     const { data, perks } = this.power(f.side, f.type);
     const { special } = data;
     if (special?.id === 'ignite' && f.hp < f.maxHp * 0.3) return this.ignite(f);
-    if (special && f.wait <= 0 && f.charge >= special.charge && this.useSpecial(f, data)) return;
+    if (special && f.wait <= 0 && f.charge >= special.charge && this.useSpecial(f, data)) return this.bleed(f);
 
     const target = this.chooseTarget(f, data);
     f.target = target?.id ?? null;
@@ -318,11 +368,23 @@ export class Battle {
       const { spikes } = this.power(target.side, target.type).perks;
       if (spikes && data.range <= 1.2) this.addPoison(f, spikes);
       this.scorch(f, target);
+      this.bleed(f);
     }
+  }
+
+  /** Jede eigene Handlung kostet Blut. */
+  private bleed(f: Fighter): void {
+    if (!f.bleeding || f.hp <= 0) return;
+    f.bleeding -= 1;
+    this.hurt(f, RULES.bleedDamage, 'bleed');
   }
 
   private enemiesOf(f: Fighter): Fighter[] {
     return this.fighters.filter((e) => e.side !== f.side && e.hp > 0);
+  }
+
+  private matesOf(f: Fighter): Fighter[] {
+    return this.fighters.filter((m) => m.side === f.side && m.hp > 0);
   }
 
   /** Steht direkt hinter einem Tank und ist deshalb nicht einzeln angreifbar. */
@@ -364,23 +426,43 @@ export class Battle {
     for (const enemy of this.around(f, center, radius)) this.addPoison(enemy, poison);
   }
 
-  private strike(from: Fighter, to: Fighter, damage: number, poison = 0): void {
-    const { berserk = 0, execute = 0, steal = 0 } = this.power(from.side, from.type).perks;
+  /** Schlägt zu und sagt, wie viel Leben das Ziel verloren hat. */
+  private strike(from: Fighter, to: Fighter, damage: number, poison = 0): number {
+    const { berserk = 0, execute = 0, steal = 0, butcher = 0 } = this.power(from.side, from.type).perks;
     let amount = damage * (1 + berserk * (1 - from.hp / from.maxHp));
     if (to.hp < to.maxHp / 2) amount *= 1 + execute;
+    if (to.bleeding) amount *= 1 + butcher;
     to.charge = Math.max(0, to.charge - steal);
     if (to.marked) {
       amount *= RULES.markFactor;
       to.marked = false;
     }
     if (poison) this.addPoison(to, poison);
+    const before = to.hp;
     this.hurt(to, amount, 'hit');
+    return before - to.hp;
   }
 
   /** Heiße Haut: Nahkämpfer verbrennen sich am Ziel. */
   private scorch(f: Fighter, target: Fighter): void {
     const { scorch } = UNITS[target.type];
     if (scorch && UNITS[f.type].range <= 1.2) this.hurt(f, scorch, 'burn');
+  }
+
+  private heal(f: Fighter, amount: number): void {
+    const healed = Math.min(amount, f.maxHp - f.hp);
+    if (f.hp <= 0 || healed <= 0) return;
+    f.hp += healed;
+    this.events.push({ type: 'heal', fighter: f.id, amount: healed });
+  }
+
+  /** Wirft jemanden an einen anderen Platz. In der Luft kann er nichts tun. */
+  private toss(f: Fighter, x: number, y: number): void {
+    this.events.push({ type: 'throw', fighter: f.id, fromX: f.x, fromY: f.y });
+    f.x = clamp(x, 0.2, COLS - 0.2);
+    f.y = clamp(y, -ROWS - HALF_GAP, ROWS + HALF_GAP);
+    f.air = RULES.airSeconds;
+    f.target = null;
   }
 
   private addPoison(f: Fighter, amount: number): void {
@@ -456,11 +538,119 @@ export class Battle {
         for (const enemy of close) this.strike(f, enemy, RULES.eruptionDamage);
         return true;
       }
+      case 'throw': {
+        if (perks.hurl) {
+          if (!inRange) return false;
+          announce(target);
+          this.strike(f, target, data.damage);
+          if (target.hp > 0) {
+            this.toss(target, target.x, target.y + (f.side === 'a' ? -1 : 1) * perks.hurl);
+            target.stun = Math.max(target.stun, 1);
+          }
+          return true;
+        }
+        const back = f.side === 'a' ? -1 : 1;
+        const mates = this.matesOf(f)
+          .filter((m) => m !== f && !m.air && UNITS[m.type].radius < RULES.throwSize && UNITS[m.type].range <= 1.2 && near(m) <= RULES.throwReach)
+          .sort((p, q) => near(p) - near(q))
+          .slice(0, perks.throws ?? 1);
+        if (!mates.length) return false;
+        const prey = closest(enemies, (e) => -e.y * back)!;
+        // Wer schon hinten steht, muss nicht mehr geworfen werden.
+        if (Math.abs(prey.y - mates[0].y) < 1.5) return false;
+        announce(prey);
+        mates.forEach((mate, i) => {
+          this.toss(mate, prey.x + (i - (mates.length - 1) / 2) * 0.7, prey.y - back * 0.6);
+          if (UNITS[mate.type].special?.id === 'ignite') mate.charge = UNITS[mate.type].special!.charge;
+          mate.wait = 0;
+        });
+        return true;
+      }
+      case 'fan': {
+        if (!inRange) return false;
+        const others = enemies.filter((e) => e !== target && near(e) <= data.range + 0.6).sort((p, q) => near(p) - near(q));
+        const targets = perks.focus ? Array<Fighter>(perks.focus).fill(target) : [target, ...others.slice(0, 2)];
+        targets.forEach((enemy, i) => {
+          announce(enemy, i > 0);
+          enemy.bleeding = Math.max(enemy.bleeding, perks.bleed ?? RULES.bleedStrikes);
+          this.strike(f, enemy, data.damage);
+        });
+        return true;
+      }
+      case 'amputate':
+        if (!inRange) return false;
+        announce(target);
+        if (perks.cleave) this.events.push({ type: 'splash', x: target.x, y: target.y, radius: perks.cleave, kind: 'force' });
+        for (const enemy of [target, ...(perks.cleave ? this.around(f, target, perks.cleave) : [])]) {
+          this.strike(f, enemy, data.damage * 1.8);
+          enemy.bleeding = Math.max(enemy.bleeding, RULES.bleedStrikes);
+        }
+        this.scorch(f, target);
+        return true;
+      case 'patch':
+        if (!f.scraps || f.hp > f.maxHp * 0.8) return false;
+        announce(null);
+        this.heal(f, f.scraps * (perks.scrap ?? RULES.scrapHeal));
+        f.scraps = 0;
+        return true;
+      case 'jolt': {
+        const missing = (m: Fighter) => (UNITS[m.type].special?.charge ?? 0) - m.charge;
+        const mates = this.matesOf(f)
+          .filter((m) => m.type !== f.type && missing(m) >= 1 && near(m) <= RULES.helpRadius)
+          .sort((p, q) => UNITS[q.type].damage - UNITS[p.type].damage || near(p) - near(q))
+          .slice(0, perks.jolts ?? 1);
+        if (!mates.length) return false;
+        mates.forEach((mate, i) => {
+          announce(mate, i > 0);
+          mate.charge = UNITS[mate.type].special!.charge;
+          mate.wait = Math.min(mate.wait, 0.3);
+          if (perks.defib) this.heal(mate, perks.defib);
+        });
+        if (perks.shock) this.stunNear(f, perks.shock);
+        return true;
+      }
+      case 'drain': {
+        if (!inRange) return false;
+        announce(target);
+        const blood = this.strike(f, target, data.damage * 2);
+        this.heal(f, blood * (perks.drain ?? 0.5));
+        if (perks.toast) for (const mate of this.matesOf(f)) if (mate !== f && near(mate) <= RULES.helpRadius) this.heal(mate, blood * perks.toast);
+        this.scorch(f, target);
+        return true;
+      }
+      case 'ward': {
+        if (!enemies.some((e) => near(e) <= 2.5)) return false;
+        announce(null);
+        const ward = perks.ward ?? RULES.ward;
+        for (const mate of this.matesOf(f)) if (near(mate) <= (perks.wardRadius ?? RULES.wardRadius)) mate.shield = Math.max(mate.shield, ward);
+        return true;
+      }
+      case 'wail': {
+        const heard = enemies.filter((e) => near(e) <= RULES.helpRadius);
+        if (!heard.some((e) => e.charge >= 1)) return false;
+        announce(null);
+        for (const enemy of heard) {
+          enemy.charge = 0;
+          if (perks.dirge) enemy.marked = true;
+        }
+        if (perks.shock) this.stunNear(f, perks.shock);
+        if (perks.echo) for (const mate of this.matesOf(f)) if (mate !== f && near(mate) <= RULES.helpRadius) mate.charge += perks.echo;
+        return true;
+      }
+      case 'encore':
+        if (!this.matesOf(f).some((m) => m !== f && near(m) <= RULES.encoreRadius)) return false;
+        announce(null);
+        f.encore = perks.encore ?? RULES.encoreSeconds;
+        return true;
       case 'ignite':
         if (!enemies.some((e) => near(e) <= (perks.blastRadius ?? RULES.blastRadius))) return false;
         this.ignite(f);
         return true;
     }
+  }
+
+  private stunNear(f: Fighter, seconds: number): void {
+    for (const enemy of this.around(f, f, RULES.helpRadius)) enemy.stun = Math.max(enemy.stun, seconds);
   }
 
   private ignite(f: Fighter): void {
@@ -474,24 +664,55 @@ export class Battle {
       if (blastPoison) this.addPoison(enemy, blastPoison);
       this.hurt(enemy, (blastDamage ?? RULES.blastDamage) + poison, 'blast');
     }
-    this.events.push({ type: 'death', fighter: f.id });
+    this.fall(f);
   }
 
   private hurt(f: Fighter, amount: number, cause: Cause): void {
     if (f.hp <= 0) return;
-    const { armor = 0, lastBlast } = this.power(f.side, f.type).perks;
+    const { armor = 0, lastBlast, stitches = 0 } = this.power(f.side, f.type).perks;
     if (cause === 'hit' || cause === 'blast') amount *= 1 - armor;
+    // Gift, Blutung und Nebel gehen durch jeden Schild.
+    if (cause === 'hit' || cause === 'blast' || cause === 'burn') {
+      const caught = Math.min(f.shield, amount);
+      f.shield -= caught;
+      amount -= caught;
+      if (!amount) return;
+    }
     f.hp = Math.max(0, f.hp - amount);
+    if (!f.hp && UNITS[f.type].lastStand && !f.stitched) {
+      f.stitched = true;
+      f.hp = Math.max(1, Math.round(f.maxHp * stitches));
+      this.events.push({ type: 'survive', fighter: f.id });
+    }
     this.events.push({ type: 'hurt', fighter: f.id, amount, cause });
     if (f.hp > 0) return;
     if (lastBlast) return this.ignite(f);
-    this.events.push({ type: 'death', fighter: f.id });
+    this.fall(f);
     // Gift springt vom Gefallenen auf Kameraden dicht daneben.
     if (!f.poison) return;
     for (const mate of this.fighters) {
       const close = mate.side === f.side && mate.hp > 0 && Math.hypot(mate.x - f.x, mate.y - f.y) < 1.1;
       if (close) this.addPoison(mate, Math.ceil(f.poison / 2));
     }
+  }
+
+  /** Meldet den Tod. Ein Tränenclown in der Nähe macht daraus einen zweiten Auftritt. */
+  private fall(f: Fighter): void {
+    this.events.push({ type: 'death', fighter: f.id });
+    for (const mate of this.fighters) {
+      const close = Math.hypot(mate.x - f.x, mate.y - f.y) <= RULES.scrapRadius;
+      if (mate.hp > 0 && close && UNITS[mate.type].special?.id === 'patch') mate.scraps = Math.min(RULES.maxScraps, mate.scraps + 1);
+    }
+    const clowns = this.matesOf(f).filter((m) => m.encore > 0 && Math.hypot(m.x - f.x, m.y - f.y) <= RULES.encoreRadius);
+    if (!clowns.length) return;
+    for (const clown of clowns) {
+      const { gloat } = this.power(clown.side, clown.type).perks;
+      if (!gloat) continue;
+      for (const mate of this.matesOf(f)) {
+        if (Math.hypot(mate.x - clown.x, mate.y - clown.y) <= RULES.encoreRadius) this.heal(mate, gloat);
+      }
+    }
+    if (!f.raised) this.spawn(f.side, 'schlurfer', { x: f.x, y: f.y }, true);
   }
 
   /** Schiebt Zombies auseinander, die ineinander stehen. */

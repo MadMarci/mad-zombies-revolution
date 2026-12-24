@@ -289,9 +289,12 @@ h1 span:last-child {
   pointer-events: auto;
 }
 
+/* Zwei Reihen, damit auch eine volle Sammlung zwischen die Knöpfe passt. */
 .herd {
-  display: flex;
-  gap: 0.35rem;
+  display: grid;
+  grid-template-rows: repeat(2, auto);
+  grid-auto-flow: column;
+  gap: 0.25rem;
   padding: 0.35rem;
   border: 3px solid #0d070f;
   border-radius: 0.9rem;
@@ -301,8 +304,9 @@ h1 span:last-child {
 
 .herd .face {
   display: block;
-  width: clamp(2.25rem, 5vw, 3.5rem);
-  height: clamp(2.25rem, 5vw, 3.5rem);
+  width: clamp(1.75rem, 3.6vw, 2.75rem);
+  height: clamp(1.75rem, 3.6vw, 2.75rem);
+  border-radius: 0.5rem;
 }
 
 /* --- Kampf --- */
@@ -395,6 +399,24 @@ h1 span:last-child {
 
 .bar.marked {
   box-shadow: 0 0 0 2px #ff3a5a;
+}
+
+/* Roter Tropfen neben dem Balken */
+.bar.bleeding::after {
+  content: '';
+  position: absolute;
+  right: -0.75rem;
+  top: -0.15rem;
+  width: 0.45rem;
+  height: 0.45rem;
+  background: #e0203c;
+  border: 1px solid #000;
+  border-radius: 0 50% 50% 50%;
+  transform: rotate(45deg);
+}
+
+.number.heal {
+  color: #7dffb0;
 }
 
 .bar.stunned {

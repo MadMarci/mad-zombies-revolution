@@ -39,28 +39,28 @@ export const BUILDINGS: Record<BuildingId, BuildingType> = {
     short: 'Krieger',
     text: 'Ein Unterstand voller Spaten und schlechter Laune.',
     cost: { 2: 600, 3: 2000 },
-    units: ['grabenbrecher'],
+    units: ['grabenbrecher', 'eisenkarl', 'saegeschwester', 'aderlasser'],
   },
   tank: {
     name: 'Tank-Kaserne',
     short: 'Tanks',
     text: 'Dicke Mauern für dicke Zombies.',
     cost: { 2: 600, 3: 2000 },
-    units: ['schlammwanst'],
+    units: ['schlammwanst', 'flickenmann', 'grufthueter'],
   },
   gift: {
     name: 'Gift- und Schützen-Kaserne',
     short: 'Gift & Schützen',
     text: 'Unten blubbert die Brühe, oben vom Turm wird geschossen.',
     cost: { 2: 600, 3: 2000 },
-    units: ['siffer', 'knochenschuetze'],
+    units: ['siffer', 'knochenschuetze', 'messerjule'],
   },
   spezial: {
     name: 'Spezialisten-Kaserne',
     short: 'Spezialisten',
     text: 'Für alle, die durch Rohre kriechen oder plötzlich explodieren.',
     cost: { 2: 600, 3: 2000 },
-    units: ['rohrkriecher', 'blindgaenger', 'schlot'],
+    units: ['rohrkriecher', 'blindgaenger', 'schlot', 'traenenclown', 'schocker', 'klagefrau'],
   },
 };
 

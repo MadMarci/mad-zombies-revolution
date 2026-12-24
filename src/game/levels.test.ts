@@ -43,7 +43,7 @@ test('nach drei Tutorial-Leveln öffnen sich alle fünf Gebiete auf einmal', () 
   expect(Object.keys(save.records)).toHaveLength(3);
   expect(OVERVIEW.filter((spot) => spot.kind === 'region' && isOpen(save, spot)).map((spot) => spot.id)).toEqual(REGIONS.map((r) => r.id));
   const open = LEVELS.filter((l) => isOpen(save, l) && !(l.id in save.records)).map((l) => l.id);
-  expect(open).toEqual(['schleusen', 'glockenturm']);
+  expect(open).toEqual(['schleusen', 'glockenturm', 'zirkus-1', 'station-1', 'adel-1']);
   expect(LEVELS[nextLevel(save)].id).toBe('schleusen');
 });
 

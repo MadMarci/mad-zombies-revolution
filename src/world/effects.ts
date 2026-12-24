@@ -1,4 +1,5 @@
 import {
+  ConeGeometry,
   DoubleSide,
   Group,
   Mesh,
@@ -155,8 +156,43 @@ export class Effects {
     this.puddle(to, color, 0.5 + size * 5, 900 + size * 6000);
   }
 
+  /** Zackiger Blitz von einem Punkt zum anderen. */
+  bolt(from: Vector3, to: Vector3, color: number): void {
+    let last = from;
+    for (let i = 1; i <= 5; i++) {
+      const next = from.clone().lerp(to, i / 5);
+      if (i < 5) next.add(new Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).multiplyScalar(0.55));
+      this.beam(last, next, color, 0.13, 260);
+      last = next;
+    }
+    this.pow(to, color, 0.9);
+  }
+
+  /** Geworfene Klinge, dreht sich im Flug und bleibt kurz im Ziel stecken. */
+  async blade(from: Vector3, to: Vector3, color: number, ms: number): Promise<void> {
+    const knife = new Group();
+    const steel = new Mesh(bladeShape, flat(color));
+    const ink = new Mesh(bladeShape, flat(0x140a10));
+    ink.scale.setScalar(1.35);
+    ink.position.y = -0.01;
+    knife.add(ink, steel);
+    const spin = new Group();
+    spin.add(knife);
+    spin.rotation.y = Math.atan2(to.x - from.x, to.z - from.z);
+    await this.play(spin, ms, (t) => {
+      spin.position.lerpVectors(from, to, t);
+      knife.rotation.y = t * 19;
+    });
+    this.pow(to, color, 0.5);
+  }
+
   /** Schuss: Mündungsfeuer und eine helle Bahn, die sofort verblasst. */
   tracer(from: Vector3, to: Vector3, color: number, width: number, ms = 170): void {
+    this.pow(from, 0xffd36a, 0.7);
+    this.beam(from, to, color, width, ms);
+  }
+
+  private beam(from: Vector3, to: Vector3, color: number, width: number, ms: number): void {
     const line = new Mesh(square, flat(color));
     const length = from.distanceTo(to);
     const holder = new Group();
@@ -164,7 +200,6 @@ export class Effects {
     holder.rotation.y = Math.atan2(to.x - from.x, to.z - from.z);
     line.rotation.x = -Math.PI / 2;
     holder.add(line);
-    this.pow(from, 0xffd36a, 0.7);
     void this.play(holder, ms, (t) => {
       line.scale.set(width * (1 - t * 0.7), length, 1);
       line.material.opacity = 1 - t;
@@ -214,6 +249,7 @@ const square = new PlaneGeometry(1, 1);
 const sphere = new SphereGeometry(1, 12, 9);
 const halfArc = new RingGeometry(0.55, 0.95, 18, 1, 0, 2.1);
 const fullArc = new RingGeometry(0.75, 1.05, 32, 1, 0, 4.6);
+const bladeShape = new ConeGeometry(0.09, 0.55, 4).rotateX(Math.PI / 2).scale(1, 0.25, 1);
 const waveRing = new RingGeometry(0.82, 1, 40);
 
 const flat = (color: number) => new MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: DoubleSide });
@@ -294,14 +330,23 @@ const splatTexture = once((c) => {
   }
 });
 
-/** Dauerzeichen an einer Figur: betäubt, markiert oder brüllend. */
+export interface Aura {
+  color: number;
+  /** In Feldern. */
+  radius: number;
+  opacity: number;
+}
+
+/** Dauerzeichen an einer Figur: betäubt, markiert oder mit Wirkung rundherum. */
 export class Marks {
   readonly object = new Group();
   private readonly stars = new Group();
+  private readonly shield = new Sprite(new SpriteMaterial({ map: shieldTexture(), color: 0x7ac8ff, depthWrite: false, transparent: true }));
   private readonly aim = new Sprite(new SpriteMaterial({ map: aimTexture(), color: 0xff4a5e, depthTest: false, depthWrite: false }));
   private readonly aura = new Mesh(waveRing, flat(0xffa03a));
 
-  constructor(auraRadius: number) {
+  /** `field` = Breite eines Felds, gemessen in der Größe der Figur. */
+  constructor(private readonly field: number) {
     for (let i = 0; i < 3; i++) {
       const star = new Sprite(new SpriteMaterial({ map: starTexture(), color: 0xffe25a }));
       star.scale.setScalar(0.24);
@@ -310,20 +355,26 @@ export class Marks {
     }
     this.stars.position.y = 1.65;
     this.aim.position.y = 0.8;
+    this.shield.position.y = 0.8;
+    this.shield.scale.setScalar(2.1);
     this.aura.rotation.x = -Math.PI / 2;
     this.aura.position.y = 0.05;
-    this.aura.scale.setScalar(auraRadius);
-    this.object.add(this.stars, this.aim, this.aura);
-    this.show(false, false, false, 0);
+    this.object.add(this.stars, this.shield, this.aim, this.aura);
+    this.show({ stunned: false, marked: false, shielded: false, aura: null }, 0);
   }
 
-  show(stunned: boolean, marked: boolean, loud: boolean, time: number): void {
+  show({ stunned, marked, shielded, aura }: { stunned: boolean; marked: boolean; shielded: boolean; aura: Aura | null }, time: number): void {
     this.stars.visible = stunned;
     this.aim.visible = marked;
-    this.aura.visible = loud;
+    this.shield.visible = shielded;
+    if (shielded) this.shield.material.opacity = 0.6 + Math.sin(time * 4) * 0.12;
+    this.aura.visible = !!aura;
     if (stunned) this.stars.rotation.y = time * 5;
     if (marked) this.aim.scale.setScalar(1.15 + Math.sin(time * 8) * 0.1);
-    if (loud) this.aura.material.opacity = 0.35 + Math.sin(time * 9) * 0.2;
+    if (!aura) return;
+    this.aura.material.color.set(aura.color);
+    this.aura.scale.setScalar(aura.radius * this.field);
+    this.aura.material.opacity = aura.opacity * (1 + Math.sin(time * 9) * 0.55);
   }
 
   dispose(): void {
@@ -331,6 +382,17 @@ export class Marks {
     this.object.traverse((o) => void ((o instanceof Mesh || o instanceof Sprite) && o.material.dispose()));
   }
 }
+
+/** Blase mit hellem Rand. */
+const shieldTexture = once((c) => {
+  const bubble = c.createRadialGradient(64, 64, 20, 64, 64, 60);
+  bubble.addColorStop(0, '#ffffff00');
+  bubble.addColorStop(0.7, '#ffffff30');
+  bubble.addColorStop(0.92, '#ffffffe0');
+  bubble.addColorStop(1, '#ffffff00');
+  c.fillStyle = bubble;
+  c.fillRect(0, 0, 128, 128);
+});
 
 const aimTexture = once((c) => {
   for (const [width, style] of [[16, '#120a10'], [7, '#fff']] as const) {
