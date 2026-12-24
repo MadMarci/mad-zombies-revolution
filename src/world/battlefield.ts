@@ -24,10 +24,10 @@ export const toWorld = (x: number, y: number) => new Vector3((x - COLS / 2) * TI
 
 export class Battlefield implements Place {
   readonly scene = nightScene(11);
-  readonly target = new Vector3(0, 0.3, -0.1);
-  readonly direction = new Vector3(0, 1.3, 1);
+  readonly target = new Vector3(0, 0.3, 0.55);
+  readonly direction = new Vector3(0, 1, 1);
   readonly width = 9.5;
-  readonly height = 10.4;
+  readonly height = 9;
   /** Figuren dieses Kampfs. Wird vor jedem Kampf geleert. */
   readonly actors = new Group();
   readonly effects: Effects;
