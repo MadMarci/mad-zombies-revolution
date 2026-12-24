@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { BREED_TIME, build, buildObstacle, collect, fell, hasOffer, isBuilt, missingCount, PIT_HOURS, pitContent, readyDeck, refundOf, settle, train, trainObstacle, untrain } from './buildings';
 import { buildArmy } from './deck';
-import { addUnit, loadSave, newSave, storeSave, type Save } from './save';
+import { activeDeck, addUnit, loadSave, newSave, storeSave, type Save } from './save';
 
 const NOW = 1_800_000_000_000;
 const HOUR = 3_600_000;
@@ -46,7 +46,7 @@ test('Ausbau der Grube rechnet Altes nicht mit der neuen Stufe', () => {
 
 test('Gefallene fehlen bis zum Ende der Zucht, Schlurfer springen ein', () => {
   const save = base();
-  expect(save.deck.grabenbrecher).toBe(4);
+  expect(activeDeck(save).cards.grabenbrecher).toBe(4);
   for (const unit of ['grabenbrecher', 'grabenbrecher', 'grabenbrecher', 'schlurfer'] as const) fell(save, unit, NOW);
   expect(readyDeck(save, NOW)).toEqual({ grabenbrecher: 2 });
   expect(missingCount(save, NOW)).toBe(2);
@@ -89,5 +89,5 @@ test('Basis übersteht Speichern, Laden und kaputte Daten', () => {
   storeSave(storage, save);
   expect(loadSave(storage)).toEqual(save);
   text = '{"collection":["siffer"],"buildings":{"gruft":9,"mond":2},"upgrades":{"siffer":{"stage":3,"path":"x"},"schlurfer":{"stage":2,"path":"a"}},"healing":{"siffer":"nie"},"pitSince":"x"}';
-  expect(loadSave(storage)).toEqual({ ...newSave(), collection: ['schlurfer', 'siffer'], deck: { siffer: 0 } });
+  expect(loadSave(storage)).toEqual({ ...newSave(), collection: ['schlurfer', 'siffer'] });
 });

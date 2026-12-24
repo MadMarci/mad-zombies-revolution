@@ -1,5 +1,5 @@
-import { maxCopies } from './deck';
-import type { Save } from './save';
+import { maxCopies, type DeckCounts } from './deck';
+import { activeDeck, type Save } from './save';
 import { copiesFor, isTrainable, MAX_STAGE, type PathId, type Stage } from './upgrades';
 import type { UnitId } from './units';
 
@@ -159,9 +159,9 @@ export const growing = (save: Save, unit: UnitId, now: number): number[] => (sav
 export const readyCount = (save: Save, unit: UnitId, now: number): number => maxCopies(unit) - growing(save, unit, now).length;
 
 /** Das Deck, wie es jetzt kämpfen kann. Lücken füllen beim Aufstellen Schlurfer. */
-export function readyDeck(save: Save, now: number): Save['deck'] {
-  const deck: Save['deck'] = {};
-  for (const [unit, count] of Object.entries(save.deck) as [UnitId, number][]) {
+export function readyDeck(save: Save, now: number): DeckCounts {
+  const deck: DeckCounts = {};
+  for (const [unit, count] of Object.entries(activeDeck(save).cards) as [UnitId, number][]) {
     deck[unit] = Math.min(count, readyCount(save, unit, now));
   }
   return deck;
@@ -170,7 +170,7 @@ export function readyDeck(save: Save, now: number): Save['deck'] {
 /** Wie viele Plätze im Deck gerade Schlurfer vertreten müssen. */
 export function missingCount(save: Save, now: number): number {
   const ready = readyDeck(save, now);
-  return (Object.entries(save.deck) as [UnitId, number][]).reduce((sum, [unit, count]) => sum + count - ready[unit]!, 0);
+  return (Object.entries(activeDeck(save).cards) as [UnitId, number][]).reduce((sum, [unit, count]) => sum + count - ready[unit]!, 0);
 }
 
 function tidy(save: Save, now: number): void {
