@@ -3,10 +3,11 @@ import { LEVELS } from '../game/levels';
 import { storeSave } from '../game/save';
 import { UNITS, type UnitId } from '../game/units';
 import type { Game, ScreenName } from '../main';
-import { countdown, openBuilding, openTestHelp } from './buildings';
-import { openDeck } from './dialogs';
+import { openBuilding, openTestHelp } from './buildings';
+import { openDecks } from './decks';
 import { html } from './html';
 import { buildingIcons, meatIcon, menuIcons } from './icons';
+import { countdown } from './unit';
 
 /** Startbildschirm: erst der Titel über der Basis, dann die Basis selbst. */
 export function baseScreen(game: Game, go: (name: ScreenName) => void): Node {
@@ -27,7 +28,7 @@ export function baseScreen(game: Game, go: (name: ScreenName) => void): Node {
         <button class="harvest" type="button" data-harvest hidden>${meatIcon()}<b></b></button>
         <button class="sign" type="button" data-sign="gate">${menuIcons.gate}<span><b>Stadttor</b><small>Zur Story-Karte</small></span></button>
         <footer>
-          <button class="button big" type="button" data-deck>${menuIcons.deck}Deck</button>
+          <button class="button big" type="button" data-deck>${menuIcons.deck}Decks</button>
           <ul class="herd" aria-label="Deine Sammlung"></ul>
           <button class="button big fight" type="button" data-fight>${menuIcons.fight}Kämpfen</button>
         </footer>
@@ -79,7 +80,7 @@ export function baseScreen(game: Game, go: (name: ScreenName) => void): Node {
       })
       .join('');
   };
-  const deck = () => openDeck(game, refresh);
+  const deck = () => openDecks(game, refresh);
   const fight = () => go('map');
 
   find('[data-enter]').addEventListener('click', () => {

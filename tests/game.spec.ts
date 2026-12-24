@@ -26,12 +26,10 @@ async function startLevel(page: Page, name: string): Promise<void> {
 test('Start auf der Basis, Deck und Karte lassen sich öffnen', async ({ page }) => {
   const errors = await open(page);
   await page.getByRole('button', { name: 'Hauptgruft' }).click();
-  await page.getByRole('button', { name: 'Deck und Sammlung' }).click();
-  await expect(page.getByRole('heading', { name: 'Dein Deck' })).toBeVisible();
-  await expect(page.locator('.card.locked')).toHaveCount(7);
-  await page.getByRole('button', { name: 'Zum Testen freischalten' }).click();
-  await expect(page.locator('.card.locked')).toHaveCount(6);
-  await expect(page.getByRole('button', { name: 'Schlot mehr' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Decks und Sammlung' }).click();
+  await expect(page.getByRole('heading', { name: 'Decks' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Schlurfer' })).toBeVisible();
+  await expect(page.locator('.unit-tile.locked').first()).toContainText('Unbekannt');
   await page.getByRole('button', { name: 'Schließen' }).click();
   await page.getByRole('button', { name: 'Kämpfen' }).click();
   await expect(page.locator('.circle.open')).toHaveCount(1);

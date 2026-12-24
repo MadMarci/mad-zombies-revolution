@@ -2,10 +2,11 @@ import { Vector3 } from 'three';
 import { clockOf, missingCount } from '../game/buildings';
 import { LEVELS, levelsOf, OVERVIEW, REGION_LEVELS, REGIONS, STAGES, stageSpots, type Level, type Region, type Spot } from '../game/levels';
 import { clock, COFFIN_NAMES, coffinFor, COFFINS, contentsOf, KNOWN_BONUS, meatOf, PITY } from '../game/rewards';
-import { isCleared, isOpen } from '../game/save';
+import { activeDeck, isCleared, isOpen, storeSave } from '../game/save';
 import { UNITS, type UnitId } from '../game/units';
 import type { Game, ScreenName } from '../main';
-import { face, openDeck, openDialog } from './dialogs';
+import { deckFaces, deckOptions, openDecks } from './decks';
+import { face, openDialog } from './dialogs';
 import { html } from './html';
 import { coffinIcon, meatIcon, regionIcons, spotIcons } from './icons';
 
@@ -25,7 +26,7 @@ export function mapScreen(game: Game, go: (name: ScreenName) => void): Node {
         ${region ? '<button class="button" type="button" data-overview>Übersicht</button>' : '<button class="button" type="button" data-home>Zur Basis</button>'}
         <h2>${region ? region.name : 'Aschfurt'}</h2>
         <p class="meat" title="Gammelfleisch">${meatIcon()}<b>${save.meat}</b></p>
-        <button class="button" type="button" data-deck>Deck</button>
+        <button class="button" type="button" data-deck>Decks</button>
       </header>
       <button class="button pan" type="button" data-pan="-1" aria-label="Karte nach links">‹</button>
       <button class="button pan" type="button" data-pan="1" aria-label="Karte nach rechts">›</button>
@@ -132,7 +133,7 @@ export function mapScreen(game: Game, go: (name: ScreenName) => void): Node {
   for (const button of root.querySelectorAll<HTMLElement>('[data-part]')) {
     button.addEventListener('click', () => show({ region: where!.region, part: Number(button.dataset.part) }));
   }
-  find('[data-deck]').addEventListener('click', () => openDeck(game, () => go('map')));
+  find('[data-deck]').addEventListener('click', () => openDecks(game, () => {}));
 
   // --- Wege einfärben, frisch geöffnete wachsen Punkt für Punkt ---
 
@@ -180,7 +181,6 @@ function openLevel(game: Game, level: Level, start: (level: Level) => void): voi
   const cleared = isCleared(save, level.id);
   const best = save.records[level.id];
   const bestCoffin = best ? coffinFor(level, best) : null;
-  const missing = missingCount(save, clockOf(save));
   const joins = !cleared && level.reward;
   const known = level.reward && save.collection.includes(level.reward);
   const times = { blood: `unter ${clock(level.blood)}`, iron: `unter ${clock(level.iron)}`, wood: 'jeder Sieg' };
@@ -205,15 +205,33 @@ function openLevel(game: Game, level: Level, start: (level: Level) => void): voi
         <p class="meat">${meatIcon()}<b>+${meatOf(level)}</b> Gammelfleisch je Sieg</p>
       </div>
     </div>
-    ${missing && open ? `<p class="hint absent">${missing === 1 ? 'Ein Zombie aus deinem Deck wächst' : `${missing} Zombies aus deinem Deck wachsen`} noch nach. Solange ${missing === 1 ? 'springt ein Schlurfer' : 'springen Schlurfer'} ein.</p>` : ''}
-    <button class="button big wide" type="button" data-start-level ${open ? '' : 'disabled'}>${open ? 'In den Kampf' : `Schaff zuerst: ${level.after.map(nameOf).join(' oder ')}`}</button>`,
+    <div class="lineup-box"></div>
+    <div class="go">
+      ${open ? '<label>Dein Deck <select></select></label><button class="button" type="button" data-edit-deck>Ändern</button>' : ''}
+      <button class="button big wide" type="button" data-start-level ${open ? '' : 'disabled'}>${open ? 'In den Kampf' : `Schaff zuerst: ${level.after.map(nameOf).join(' oder ')}`}</button>
+    </div>`,
   );
   const button = dialog.querySelector<HTMLButtonElement>('[data-start-level]')!;
   button.addEventListener('click', () => {
     dialog.close();
     start(level);
   });
-  if (open) button.focus({ preventScroll: true });
+  if (!open) return;
+  const select = dialog.querySelector('select')!;
+  const showDeck = () => {
+    const missing = missingCount(save, clockOf(save));
+    select.innerHTML = deckOptions(save);
+    dialog.querySelector('.lineup-box')!.innerHTML = `${deckFaces(game, activeDeck(save).cards)}
+      ${missing ? `<p class="hint absent">${missing === 1 ? 'Ein Zombie aus deinem Deck wächst' : `${missing} Zombies aus deinem Deck wachsen`} noch nach. Solange ${missing === 1 ? 'springt ein Schlurfer' : 'springen Schlurfer'} ein.</p>` : ''}`;
+  };
+  select.addEventListener('change', () => {
+    save.active = Number(select.value);
+    storeSave(game.storage, save);
+    showDeck();
+  });
+  dialog.querySelector('[data-edit-deck]')!.addEventListener('click', () => openDecks(game, showDeck));
+  showDeck();
+  button.focus({ preventScroll: true });
 }
 
 const openNote = (title: string, text: string, hint: string) => openDialog(title, `<p>${text}</p><p class="hint">${hint}</p>`);

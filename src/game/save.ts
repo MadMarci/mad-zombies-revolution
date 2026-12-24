@@ -1,15 +1,26 @@
-import { countSpecialists, DECK_SIZE, maxCopies, setCopies, type DeckCounts } from './deck';
+import { maxCopies, setCopies, type DeckCounts } from './deck';
 import { LEVELS, type Level } from './levels';
 import type { BuildingId } from './buildings';
 import { isTrainable, type Upgrade } from './upgrades';
 import { UNITS, type UnitId } from './units';
+
+/** Ein gespeichertes Deck. Ohne eigenen Namen heißt es nach seinem Platz, siehe `deckName`. */
+export interface Deck {
+  name: string;
+  cards: DeckCounts;
+}
+
+export const DECK_SLOTS = 5;
+export const NAME_LENGTH = 16;
 
 /** Spielstand. Liegt nur im Browser dieses Geräts. */
 export interface Save {
   /** Geschaffte Level mit Bestzeit in Sekunden. null = geschafft, bevor es Zeiten gab. */
   records: Partial<Record<string, number | null>>;
   collection: UnitId[];
-  deck: DeckCounts;
+  /** Immer DECK_SLOTS Stück, `active` ist das gewählte. */
+  decks: Deck[];
+  active: number;
   /** Gesammelte Exemplare je Zombie, bezahlen seine Stufen. */
   copies: Partial<Record<UnitId, number>>;
   /** Gammelfleisch, die Währung für den Ausbau der Basis. */
@@ -38,7 +49,8 @@ const WELCOME_COPIES = 4;
 export const newSave = (): Save => ({
   records: {},
   collection: ['schlurfer'],
-  deck: {},
+  decks: Array.from({ length: DECK_SLOTS }, () => ({ name: '', cards: {} })),
+  active: 0,
   copies: {},
   meat: 0,
   dry: 0,
@@ -53,14 +65,21 @@ const count = (value: unknown): number => Math.max(0, Math.floor(Number(value)) 
 
 export function loadSave(storage: Storage): Save {
   try {
-    const data = JSON.parse(storage.getItem(KEY) ?? 'null') as (Partial<Save> & { cleared?: number }) | null;
+    const data = JSON.parse(storage.getItem(KEY) ?? 'null') as (Partial<Save> & { cleared?: number; deck?: DeckCounts }) | null;
     if (!data || !Array.isArray(data.collection)) return newSave();
     const known = data.collection.filter((id) => Object.hasOwn(UNITS, id));
     const collection = [...new Set<UnitId>(['schlurfer', ...known])];
-    let deck: DeckCounts = {};
-    for (const id of collection) {
-      if (id !== 'schlurfer') deck = setCopies(deck, id, count(data.deck?.[id]));
-    }
+    // Früher gab es nur ein Deck, das liegt jetzt auf dem ersten Platz.
+    const stored: (Partial<Deck> | null)[] = Array.isArray(data.decks) ? data.decks : [{ cards: data.deck }];
+    const decks = newSave().decks.map((_, slot): Deck => {
+      const { name, cards } = stored[slot] ?? {};
+      let clean: DeckCounts = {};
+      for (const id of collection) {
+        const copies = count(cards?.[id]);
+        if (id !== 'schlurfer' && copies) clean = setCopies(clean, id, copies);
+      }
+      return { name: typeof name === 'string' ? name.slice(0, NAME_LENGTH) : '', cards: clean };
+    });
     const records: Save['records'] = {};
     const old = data.records ? [] : FIRST_LEVELS.slice(0, count(data.cleared));
     for (const { id } of LEVELS) {
@@ -88,7 +107,8 @@ export function loadSave(storage: Storage): Save {
     return {
       records,
       collection,
-      deck,
+      decks,
+      active: Math.min(count(data.active), DECK_SLOTS - 1),
       copies,
       meat: count(data.meat),
       dry: count(data.dry),
@@ -123,11 +143,16 @@ export function nextLevel(save: Save): number {
   return next < 0 ? LEVELS.length - 1 : next;
 }
 
-/** Nimmt einen neuen Zombie auf. false, wenn er schon da war. */
+/** Das gewählte Deck, mit dem gekämpft wird. */
+export const activeDeck = (save: Save): Deck => save.decks[save.active];
+
+export const deckName = (save: Save, slot: number): string => save.decks[slot].name.trim() || `Deck ${slot + 1}`;
+
+/** Nimmt einen neuen Zombie auf und steckt ihn ins gewählte Deck. false, wenn er schon da war. */
 export function addUnit(save: Save, id: UnitId): boolean {
   if (save.collection.includes(id)) return false;
   save.collection.push(id);
-  const free = DECK_SIZE - countSpecialists(save.deck);
-  save.deck = setCopies(save.deck, id, Math.min(WELCOME_COPIES, free));
+  const deck = activeDeck(save);
+  deck.cards = setCopies(deck.cards, id, WELCOME_COPIES);
   return true;
 }

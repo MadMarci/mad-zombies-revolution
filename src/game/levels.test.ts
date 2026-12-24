@@ -3,7 +3,7 @@ import { Opponent } from './battle/opponent';
 import { Battle } from './battle/sim';
 import { buildArmy } from './deck';
 import { LEVELS, levelsOf, OVERVIEW, REGION_LEVELS, REGIONS, STAGES, stageSpots, type Level } from './levels';
-import { addUnit, isOpen, loadSave, newSave, nextLevel, storeSave } from './save';
+import { activeDeck, addUnit, deckName, isOpen, loadSave, newSave, nextLevel, storeSave } from './save';
 import { UNITS, type UnitId } from './units';
 
 const memory = (content: string | null = null) => {
@@ -74,13 +74,31 @@ test('Spielstand übersteht Speichern, Unsinn und unbekannte Zombies', () => {
   expect(loadSave(memory('kaputt{'))).toEqual(newSave());
   expect(
     loadSave(memory('{"collection":["gibtsnicht","siffer"],"records":{"mond":3,"massengrab":"x"},"deck":{"siffer":50},"copies":{"mond":4,"siffer":-2},"meat":"viel"}')),
-  ).toEqual({ ...newSave(), collection: ['schlurfer', 'siffer'], deck: { siffer: 5 } });
+  ).toEqual({ ...newSave(), collection: ['schlurfer', 'siffer'], decks: [{ name: '', cards: { siffer: 5 } }, ...newSave().decks.slice(1)] });
+});
+
+test('mehrere Decks: Neue Zombies kommen ins gewählte, Unsinn wird aussortiert', () => {
+  const storage = memory();
+  const save = newSave();
+  save.active = 2;
+  save.decks[2].name = 'Giftbande';
+  addUnit(save, 'siffer');
+  expect(save.decks.map(({ cards }) => cards)).toEqual([{}, {}, { siffer: 4 }, {}, {}]);
+  expect([deckName(save, 1), deckName(save, 2)]).toEqual(['Deck 2', 'Giftbande']);
+  storeSave(storage, save);
+  expect(loadSave(storage)).toEqual(save);
+
+  const odd = loadSave(memory('{"collection":["siffer"],"active":99,"decks":[null,{"name":7,"cards":{"siffer":9,"mond":2,"grabenbrecher":3}},{"name":"Ein viel zu langer Name für ein Deck"}]}'));
+  expect(odd.active).toBe(4);
+  expect(odd.decks).toHaveLength(5);
+  expect(odd.decks[1]).toEqual({ name: '', cards: { siffer: 5 } });
+  expect(odd.decks[2].name).toHaveLength(16);
 });
 
 test('alte Spielstände behalten ihre geschafften Level', () => {
   const old = loadSave(memory('{"collection":["schlurfer","grabenbrecher","schlammwanst"],"cleared":2,"deck":{"grabenbrecher":4}}'));
   expect(old.records).toEqual({ massengrab: null, schuetzengraben: null });
-  expect(old.deck).toEqual({ grabenbrecher: 4, schlammwanst: 0 });
+  expect(activeDeck(old).cards).toEqual({ grabenbrecher: 4 });
   expect(Object.keys(loadSave(memory('{"collection":[],"cleared":99}')).records)).toHaveLength(6);
 });
 
@@ -92,7 +110,7 @@ test('jedes Level ist auf dem kürzesten Weg gewinnbar, und jede Zeit ist zu sch
       // Für die schnellste Zeit darf man mit dem neuen Zombie wiederkommen.
       if (seed > 10 && level.reward) addUnit(save, level.reward);
       const sim = new Battle(
-        { units: buildArmy(save.deck) },
+        { units: buildArmy(activeDeck(save).cards) },
         { units: buildArmy(level.enemies), health: level.enemyHealth },
         seed,
       );

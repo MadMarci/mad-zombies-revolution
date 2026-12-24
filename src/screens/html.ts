@@ -4,3 +4,6 @@ export function html(markup: string): HTMLElement {
   template.innerHTML = markup.trim();
   return template.content.firstElementChild as HTMLElement;
 }
+
+/** Für Eingaben von Spielern, die in ein `html` hineinsollen. */
+export const escapeText = (text: string): string => text.replace(/[&<>"']/g, (sign) => `&#${sign.charCodeAt(0)};`);
