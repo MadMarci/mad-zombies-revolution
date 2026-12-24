@@ -8,6 +8,7 @@ import { openLab, openTroops } from './decks';
 import { html } from './html';
 import { meatIcon } from './icons';
 import { countdown } from './unit';
+import { village } from './village';
 
 const PLACES: Record<PlaceId, string> = { kaserne: 'Kaserne', labor: 'Labor', grube: 'Fleischgrube', gate: 'Kämpfen' };
 const PLACE_IDS = Object.keys(PLACES) as PlaceId[];
@@ -41,14 +42,15 @@ export function baseScreen(game: Game, go: (name: ScreenName) => void): Node {
         <button class="button big" type="button" data-enter>Spielen</button>
         <p class="build">Version ${__BUILD__}</p>
       </div>
-      <div class="home">
+      ${village()}
+      <div class="home" hidden>
         ${PLACE_IDS.map((id) => `<button class="place" type="button" data-place="${id}" aria-label="${PLACES[id]}"></button><p class="tag"><b>${PLACES[id]}</b><small></small></p>`).join('')}
         <button class="harvest" type="button" data-harvest aria-label="Gammelfleisch einsammeln" hidden>${meatIcon()}<b></b></button>
         <button class="status" type="button" data-profile aria-label="Dein Profil"><img class="face" src="${world.portrait('held')}" alt="" /><span class="meat"></span></button>
       </div>
     </section>`);
   const find = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
-  const places = PLACE_IDS.map((id) => ({ id, view: find(`[data-place="${id}"]`), tag: find(`[data-place="${id}"] + .tag`) }));
+  const places = PLACE_IDS.map((id) => ({ id, view: find(`.place[data-place="${id}"]`), tag: find(`.place[data-place="${id}"] + .tag`) }));
 
   /** Häuser auf den Stand der Uhr bringen. Fasst die Seite nur bei Änderungen an. */
   let shown = '';
@@ -66,8 +68,8 @@ export function baseScreen(game: Game, go: (name: ScreenName) => void): Node {
     const next = JSON.stringify([offers, time, look]);
     if (next === shown) return;
     shown = next;
-    for (const id of PLACE_IDS) find(`[data-place="${id}"]`).classList.toggle('offer', !!offers[id]);
-    find('[data-place="kaserne"] + .tag small').textContent = time;
+    for (const id of PLACE_IDS) find(`.place[data-place="${id}"]`).classList.toggle('offer', !!offers[id]);
+    find('.place[data-place="kaserne"] + .tag small').textContent = time;
     // Erst ab einem kleinen Haufen, sonst ploppt die Blase ständig wieder auf.
     find('.harvest').hidden = content < 5;
     find('.harvest b').textContent = `+${content}`;
@@ -102,6 +104,11 @@ export function baseScreen(game: Game, go: (name: ScreenName) => void): Node {
     // Auf dem Handy gibt es kein Drüberfahren, dort leuchtet das Haus beim Antippen auf.
     for (const event of ['pointerenter', 'focus']) view.addEventListener(event, () => base.highlight(id));
     for (const event of ['pointerleave', 'pointercancel', 'blur']) view.addEventListener(event, () => base.highlight(null));
+  }
+  for (const view of root.querySelectorAll<SVGElement>('.place-art')) {
+    const enter = open[view.dataset.place as PlaceId];
+    view.addEventListener('click', enter);
+    view.addEventListener('keydown', ({ key }) => key === 'Enter' && enter());
   }
   find('[data-profile]').addEventListener('click', () => openProfile(game, refresh));
   find('[data-harvest]').addEventListener('click', () => {
