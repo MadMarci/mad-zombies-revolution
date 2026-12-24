@@ -7,20 +7,21 @@ import { fenceShapes, tombstoneShapes, treeShapes } from './scenery';
 import { seeded, type Vec } from './shapes';
 
 /**
- * Bühnenbild der Story-Karte. Fünf Gegenden mit eigenem Boden und eigenem Thema:
- * links der Friedhof, hinter der Stadtmauer die Altstadt, oben rechts das Militärgelände,
- * unten der Giftsumpf, ganz rechts das Schloss.
+ * Bühnenbild der Übersicht. Sechs Gegenden mit eigenem Boden und eigenem Thema:
+ * links der Friedhof, hinter der Stadtmauer die Altstadt mit der Klinik, oben das Militärgelände,
+ * unten Giftsumpf und Jahrmarkt, ganz rechts das Schloss.
  */
-interface Zone {
+export interface Zone {
   dirt: string[];
   grass: string[];
 }
 
-const ZONES: Record<'graves' | 'town' | 'army' | 'swamp' | 'castle', Zone> = {
+export const ZONES: Record<'graves' | 'town' | 'army' | 'swamp' | 'fair' | 'castle', Zone> = {
   graves: { dirt: ['#4a4a5c', '#565466', '#3e4052'], grass: ['#2d4a4c', '#37595a', '#284048', '#43664f'] },
   town: { dirt: ['#565068', '#625a74', '#484259'], grass: ['#3b4058', '#464a62', '#343850'] },
   army: { dirt: ['#62524e', '#6e5b50', '#524547', '#75614f'], grass: ['#4d4a48', '#575146', '#443f45'] },
   swamp: { dirt: ['#3f4c4c', '#4a5a50', '#36424a'], grass: ['#28483f', '#335c46', '#223c3f', '#3f6e45'] },
+  fair: { dirt: ['#5e4a52', '#6c5558', '#523f4c'], grass: ['#4a4152', '#574a55', '#3d374a'] },
   castle: { dirt: ['#5a4060', '#684669', '#4b3654'], grass: ['#43304f', '#4f3558', '#392a48'] },
 };
 
@@ -28,16 +29,17 @@ export function zoneAt(x: number, z: number): Zone {
   const wave = Math.sin(x * 0.9 + z * 0.6) * 0.5;
   if (x < -9.9 + wave * 0.4) return ZONES.graves;
   if (x + z * 0.35 > 12 + wave) return ZONES.castle;
-  if (z > 3 + wave) return ZONES.swamp;
-  if (x > 0 + wave && z < 0.2 + wave) return ZONES.army;
-  if (x > 3.5 + wave) return ZONES.swamp;
+  if (z > 2.6 + wave) return x < 4.6 + wave ? ZONES.swamp : ZONES.fair;
+  if (x > 1.6 + wave) return ZONES.army;
   return ZONES.town;
 }
 
-const PLAZA: [number, number, number] = [-3.5, 0.8, 1.75];
-
-/** Malt unter die Punkte gepflasterte Wege und den Marktplatz. */
-export function paintRoads(c: CanvasRenderingContext2D, roads: Vector3[][]): void {
+/** Malt unter die Punkte gepflasterte Wege, dazu einen runden Platz (x, z, Radius) und Fahrspuren (x, z, Bogen). */
+export function paintRoads(
+  c: CanvasRenderingContext2D,
+  roads: Vector3[][],
+  { plaza: square, tracks = [] }: { plaza?: [number, number, number]; tracks?: [number, number, number][] } = {},
+): void {
   const random = seeded(31);
   const line = (points: Vector3[], width: number, color: string) => {
     c.strokeStyle = color;
@@ -47,9 +49,10 @@ export function paintRoads(c: CanvasRenderingContext2D, roads: Vector3[][]): voi
     c.stroke();
   };
   const plaza = (r: number, color: string) => {
+    if (!square) return;
     c.fillStyle = color;
     c.beginPath();
-    c.ellipse(PLAZA[0], PLAZA[1], PLAZA[2] * 1.15 + r, PLAZA[2] + r, 0, 0, 7);
+    c.ellipse(square[0], square[1], square[2] * 1.15 + r, square[2] + r, 0, 0, 7);
     c.fill();
   };
   c.lineCap = c.lineJoin = 'round';
@@ -82,18 +85,17 @@ export function paintRoads(c: CanvasRenderingContext2D, roads: Vector3[][]): voi
       }
     }
   }
-  for (let ringNumber = 0; ringNumber < 7; ringNumber++) {
+  for (let ringNumber = 0; square && ringNumber < 7; ringNumber++) {
     const r = ringNumber * 0.28;
     const count = Math.max(1, Math.round((r * 2 * Math.PI) / 0.3));
     for (let i = 0; i < count; i++) {
       if (random() < 0.06) continue;
       const a = (i / count) * Math.PI * 2;
-      stone(PLAZA[0] + Math.cos(a) * r * 1.15, PLAZA[1] + Math.sin(a) * r, 0.135);
+      stone(square[0] + Math.cos(a) * r * 1.15, square[1] + Math.sin(a) * r, 0.135);
     }
   }
-  // Fahrspuren im Schlamm des Militärgeländes
   c.globalAlpha = 0.4;
-  for (const [x, z, bend] of [[3.2, -4.2, 0.5], [7.6, -4.1, -0.4]]) {
+  for (const [x, z, bend] of tracks) {
     for (const side of [-0.22, 0.22]) {
       c.setLineDash([0.12, 0.08]);
       c.strokeStyle = '#1d1620';
@@ -152,62 +154,52 @@ export function dressMap(): { objects: Group[]; keepFree: Vector3[] } {
     put(cityWall(4.6), [-9.5, 0, -4.3], Math.PI / 2);
     put(cityWall(1.1), [-9.9, 0, 2.6], Math.PI / 2);
     put(gatePost(), [-9.4, 0, -1.6], 0.1, 0.9);
-    put(gatePost(), [-9.9, 0, 1.9], 0.1, 0.9);
+    put(gatePost(), [-10.1, 0, 2.4], 0.1, 0.9);
     put(house(0), [-7.6, 0, -4.6], 0.12);
     put(house(1), [-5.75, 0, -6.6], -0.05);
     put(house(2), [-8.1, 0, -7.4], 0.2);
-    put(house(4, false), [-1.4, 0, -7.6], 0.05);
-    put(house(3), [-3.5, 0, -8.6], 0);
-    put(house(5), [4.1, 0, -8.7], -0.1);
-    put(well(), [-3.6, 0, 1], 0.3, 0.95);
-    put(gallows(), [-5.6, 0, -1.8], 0.35, 0.9);
-    put(corpseCart(), [-1.3, 0, -0.9], -0.25, 0.8);
+    put(house(4, false), [1.3, 0, -7.6], 0.05);
+    put(house(3), [-4.7, 0, -8.8], 0);
+    put(well(), [1.6, 0, -4.1], 0.3, 0.95);
+    put(gallows(), [-6.1, 0, -2.3], 0.35, 0.9);
+    put(corpseCart(), [8.6, 0, -0.9], -0.25, 0.8);
     put(streetLamp(), [-6.4, 0, -0.5], 0);
-    put(streetLamp(), [-1.9, 0, 2.3], Math.PI);
-    put(streetLamp(), [-1.5, 0, -4.3], Math.PI);
-    put(pumpkin(), [-6.6, 0, -3.3], 0.2);
-    put(pumpkin(), [-6.1, 0, -3.15], -0.3, 0.7);
-    put(pumpkin(), [-4.5, 0, 1.7], 0.1, 0.75);
-    put(candles(), [-2.7, 0, -3.95], 0, 1.1);
+    put(streetLamp(), [0, 0, -4.4], Math.PI);
+    put(pumpkin(), [-4.7, 0, -4.1], 0.2);
+    put(pumpkin(), [-4.2, 0, -3.95], -0.3, 0.7);
   });
 
   const army = area((put) => {
-    put(sandbags(2.3), [3.4, 0, -4.9], -0.1);
-    put(wire(3), [3.5, 0, -1.9], 0.12);
-    put(wire(2.4), [8.4, 0, -1.6], -0.15);
-    put(tankTrap(), [7.4, 0, -4.5], 0.4, 0.85);
-    put(tankTrap(), [8.3, 0, -5], 1.3, 0.85);
-    put(tankTrap(), [-0.2, 0, -4.9], 0.9, 0.75);
-    put(warning(), [3.7, 0, -3], -0.1);
-    put(warning(), [8.3, 0, -2.4], 0.15);
-    put(tent(), [7.6, 0, -7.4], 0.35, 1.1);
-    for (const [i, [x, z]] of ([[-13, -3.6], [-14.1, -3.7], [-9.0, 0], [6.7, -1], [7.7, -0.7]] as const).entries()) {
-      if (i !== 2) put(soldierCross(), [x, 0, z], 0.1 * (i - 2), 0.9);
-    }
-    put(toxicBarrel(), [3.2, 0, -6.4], 0, 0.95);
-    put(toxicBarrel(), [3.8, 0, -6.2], 0.5, 0.95);
+    put(sandbags(2.3), [7.2, 0, -5.6], -0.1);
+    put(wire(2.4), [7.4, 0, -1.9], 0.1);
+    put(wire(2.4), [10.4, 0, -1.7], -0.12);
+    put(tankTrap(), [9.4, 0, -3.6], 0.4, 0.85);
+    put(tankTrap(), [10.4, 0, -4.2], 1.3, 0.85);
+    put(warning(), [7, 0, -2.7], 0.15);
+    put(tent(), [9.8, 0, -6.9], 0.35, 1.1);
+    for (const [i, [x, z]] of ([[-13, -3.6], [-14.1, -3.7], [5.2, -0.9], [6.2, -0.7]] as const).entries()) put(soldierCross(), [x, 0, z], 0.1 * (i - 2), 0.9);
   });
 
   const swamp = area((put) => {
-    put(toxicBarrel(), [-0.9, 0, 4.7], 0);
-    put(toxicBarrel(true), [-1.7, 0, 4.9], 0.4);
+    put(toxicBarrel(), [0.2, 0, 4.5], 0);
+    put(toxicBarrel(true), [-4.3, 0, 5], 0.4);
     put(warning(), [-6.2, 0, 4.1], 0.1, 0.9);
-    put(boat(), [8, 0.02, 6.5], 1.1, 1.05);
-    for (const [i, [x, z]] of ([[-8.6, 6.6], [-4.8, 7.4], [-0.9, 7.6], [2.6, 7.1], [4.9, 5], [6.7, 7.8], [11, 7], [11.2, 5.4], [3.9, 7.4], [-2.4, 7.5]] as const).entries()) {
+    put(boat(), [4, 0.02, 7], 1.1, 0.9);
+    for (const [i, [x, z]] of ([[-8.6, 6.6], [-4.8, 7.6], [-0.9, 7.9], [2.6, 8], [3.1, 5.8], [5.9, 7.4]] as const).entries()) {
       put(reeds(i * 1.3), [x, 0, z], i, 1.05);
     }
-    put(mushrooms(), [4.3, 0, 4.7], 0.3);
-    put(mushrooms(0x5ad8ff), [5.6, 0, 2.6], 1.1, 0.85);
-    put(mushrooms(), [9.6, 0, 2.7], 2, 1.05);
+    put(mushrooms(), [3.5, 0, 4.9], 0.3);
     put(mushrooms(0x5ad8ff), [-9.4, 0, 6.9], 0.6, 1.1);
+  });
+
+  const fair = area((put) => {
+    put(scarecrow(), [6, 0, 5.6], 0.1, 0.85);
     // Kürbisfeld in Reihen, bewacht von der Vogelscheuche
-    put(scarecrow(), [9, 0, 0.1], 0.1, 0.85);
     for (let row = 0; row < 2; row++) {
-      for (let i = 0; i < 5; i++) {
-        const n = row * 5 + i;
-        put(pumpkin(n % 3 === 0), [8 + i * 0.82 + row * 0.3, 0, 0.75 + row * 0.75], Math.sin(n) * 0.4, 0.75 + (n % 4) * 0.12);
-      }
+      for (let i = 0; i < 3; i++) put(pumpkin((row + i) % 2 === 0), [6.7 + i * 0.8 + row * 0.3, 0, 5.9 + row * 0.75], Math.sin(row * 5 + i) * 0.4, 0.8 + (i % 3) * 0.12);
     }
+    for (const x of [9.6, 12.5]) put(streetLamp(), [x, 0, 2.7], x > 11 ? Math.PI : 0, 0.95);
+    put(corpseCart(), [12.8, 0, 7.4], 0.3, 0.85);
   });
 
   const castle = area((put) => {
@@ -216,17 +208,15 @@ export function dressMap(): { objects: Group[]; keepFree: Vector3[] } {
     put(banner(), [12, 0, -4.1], 0.1, 1.1);
     put(banner(), [18.7, 0, -2.7], -0.3, 1.1);
     put(thorns(3.4), [17.9, 0, 1.2], -0.35);
-    put(thorns(3.4), [15.7, 0, 3.4], 0.05);
     put(thorns(2.4), [19, 0, 3.8], -0.4);
     put(candles(), [13.7, 0, -0.5], 0, 1.2);
     put(candles(), [15.7, 0, -0.3], 0, 1.2);
     put(openCoffin(), [17.3, 0, 2.6], -0.5, 1.05);
     put(fenceShapes(4.4), [18.6, 0, -5.8], -0.1);
     put(treeShapes(17), [19.6, 0, 0.2], 0, 1.3);
-    put(streetLamp(), [12.7, 0, 3.2], 0, 1.05);
   });
 
-  return { objects: [graves, town, army, swamp, castle], keepFree };
+  return { objects: [graves, town, army, swamp, fair, castle], keepFree };
 }
 
 /** Kahle Bäume als Rahmen: hinten ein dichter Waldrand, vorne nur an den Ecken. */

@@ -20,10 +20,10 @@ npm run test:e2e   # Tests im Browser (PC und Handy), vorher bauen
 
 - `src/game/`: Spielregeln ohne Zugriff auf Seite oder Grafik, einzeln testbar.
   - `units.ts`, `deck.ts`, `levels.ts`, `save.ts`: Zombies, Deck, Level und Spielstand.
-  - `rewards.ts`: Zeitstufen, Särge und Gammelfleisch. `levels.ts` enthält auch die Wege der Karte (`after`).
+  - `rewards.ts`: Zeitstufen, Särge und Gammelfleisch. `levels.ts` enthält auch die Wege der Karte (`after`) und die fünf Gebiete: Tutorial, danach je Boss 5 Etappen zu 10 Leveln (`STAGES`, `STAGE_LEVELS`). Neue Level kommen einfach unten an die `route` ihres Gebiets, der Rest erscheint als "Kommt bald".
   - `battle/sim.ts`: der Kampf in festen Zeitschritten. Gleicher Startwert und gleiche Eingaben ergeben denselben Kampf, damit später Online-Duelle möglich sind. Was über den Sieg entscheidet, steht nur in `finish()`.
   - `battle/opponent.ts`: der Computergegner.
-- `src/world/`: die 3D-Welt mit three.js. `stage.ts` hält Kamera und Uhr, `figure.ts` legt fest, was jede Figur können muss. Liegt in `models/` eine GLB-Datei für den Zombie, wird sie benutzt (Format: `models/README.md`), sonst der Platzhalter aus `placeholders.ts` und `moves.ts`. `attacks.ts` und `effects.ts` machen Angriffe und Specials sichtbar. `story-map.ts` ist die Story-Karte: Jeder neue Ort braucht dort einen Platz in `SPOTS`. Ihr Bühnenbild steht in `story-map-decor.ts`, der Baukasten dafür in `decor.ts`.
+- `src/world/`: die 3D-Welt mit three.js. `stage.ts` hält Kamera und Uhr, `figure.ts` legt fest, was jede Figur können muss. Liegt in `models/` eine GLB-Datei für den Zombie, wird sie benutzt (Format: `models/README.md`), sonst der Platzhalter aus `placeholders.ts` und `moves.ts`. `attacks.ts` und `effects.ts` machen Angriffe und Specials sichtbar. `trail-map.ts` ist die Grundlage aller Karten (Kreise, Punkte, Ziehen). Darauf bauen `story-map.ts` (Übersicht mit Tutorial und fünf Toren, Plätze in `SPOTS`) und `region-map.ts` (eine Etappe eines Gebiets, legt Weg und Deko selbst an; ein neues Gebiet braucht dort ein `THEMES`) auf. Wahrzeichen stehen in `landmarks.ts`, das Bühnenbild der Übersicht in `story-map-decor.ts`, der Deko-Baukasten in `decor.ts`.
 - `src/screens/`: Bedienung über der 3D-Welt.
 - `tests/`: Tests im echten Browser mit PC- und Handy-Größe.
 

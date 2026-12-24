@@ -45,20 +45,27 @@ test('Karte: Level zeigt Zeiten und Särge, Gesperrtes bleibt zu, Ziehen verschi
     deck: { grabenbrecher: 4, schlammwanst: 4, siffer: 4 },
   });
   await page.getByRole('button', { name: 'Kämpfen' }).click();
-  // Nach dem Abwasserkanal teilt sich der Weg.
-  await expect(page.locator('.circle.open')).toHaveCount(2);
+  // Nach dem Tutorial gehen fünf Wege ab, zwei Gebiete sind schon spielbar.
+  await expect(page.locator('.circle.gate')).toHaveCount(5);
+  await expect(page.locator('.circle.gate.ready')).toHaveCount(2);
   await expect(page.locator('[data-spot="massengrab"]')).toContainText('Bestzeit 0:33');
 
+  const dialog = page.getByRole('dialog');
+  await page.locator('[data-spot="station"] .circle').click();
+  await expect(dialog).toContainText('Professor Naht');
+  await page.getByRole('button', { name: 'Schließen' }).click();
+
+  await page.locator('[data-spot="kompanie"] .circle').click();
+  await expect(page.getByRole('heading', { name: 'Das Sperrgebiet' })).toBeVisible();
   const spot = page.locator('[data-spot="glockenturm"] .circle');
   await spot.click();
-  const dialog = page.getByRole('dialog');
   await expect(dialog.locator('.coffins li')).toHaveCount(3);
   await expect(dialog.locator('.coffins .blood')).toContainText('unter 0:18');
   await expect(dialog.locator('.coffins .wood')).toBeInViewport({ ratio: 0.95 });
   await expect(dialog.getByRole('button', { name: 'In den Kampf' })).toBeInViewport({ ratio: 0.95 });
   await page.getByRole('button', { name: 'Schließen' }).click();
 
-  await page.locator('[data-spot="munitionslager"] .circle').click();
+  await page.locator('[data-spot="kompanie-2"] .circle').click();
   await expect(dialog.getByRole('button', { name: 'Schaff zuerst: Der Glockenturm' })).toBeDisabled();
   await page.getByRole('button', { name: 'Schließen' }).click();
 
@@ -67,11 +74,17 @@ test('Karte: Level zeigt Zeiten und Särge, Gesperrtes bleibt zu, Ziehen verschi
   const [x, y] = [before.x + before.width / 2, before.y + before.height / 2];
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(x + 150, y, { steps: 5 });
+  await page.mouse.move(x - 150, y, { steps: 5 });
   await page.mouse.up();
-  await expect.poll(async () => (await spot.boundingBox())!.x).toBeGreaterThan(before.x + 60);
+  await expect.poll(async () => (await spot.boundingBox())!.x).toBeLessThan(before.x - 60);
   await expect(dialog).toHaveCount(0);
 
+  // Fünf Etappen zu zehn Leveln, am Ende der letzten steht der Boss.
+  await page.getByRole('button', { name: 'Etappe 5' }).click();
+  await expect(page.locator('[data-spot="kompanie-50"]')).toContainText('Level 50');
+  await expect(page.locator('[data-spot="boss"]')).toContainText('Oberst Rost');
+
+  await page.getByRole('button', { name: 'Übersicht' }).click();
   await page.getByRole('button', { name: 'Zur Basis' }).click();
   await expect(page.locator('.status')).toBeVisible();
   expect(errors).toEqual([]);
@@ -164,7 +177,7 @@ test('ganzer Kampf: Sieg bringt Sarg und neuen Zombie, beides bleibt gespeichert
 
   await page.reload();
   await page.getByRole('button', { name: 'Spielen' }).click();
-  await expect(page.locator('.status')).toContainText('1 von 8 Leveln');
+  await expect(page.locator('.status')).toContainText('1 von 23 Leveln');
   await expect(page.locator('.status .meat')).toContainText('60');
   expect(errors).toEqual([]);
 });

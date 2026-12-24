@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { Opponent } from './battle/opponent';
 import { Battle } from './battle/sim';
 import { buildArmy } from './deck';
-import { LEVELS, TEASERS, type Level } from './levels';
+import { LEVELS, levelsOf, OVERVIEW, REGION_LEVELS, REGIONS, STAGES, stageSpots, type Level } from './levels';
 import { addUnit, isOpen, loadSave, newSave, nextLevel, storeSave } from './save';
 import { UNITS, type UnitId } from './units';
 
@@ -24,26 +24,46 @@ function saveBefore(level: Level) {
   return save;
 }
 
-test('die Karte hängt zusammen, verzweigt sich, und jeder Zombie ist zu holen', () => {
+test('die Level hängen zusammen, und jeder Zombie ist zu holen', () => {
   const save = newSave();
   expect(LEVELS.filter((l) => isOpen(save, l)).map((l) => l.id)).toEqual(['massengrab']);
   const ids = new Set<string>();
-  for (const place of [...LEVELS, ...TEASERS]) {
-    expect(ids.has(place.id)).toBe(false);
-    for (const before of place.after) expect(ids.has(before), place.id).toBe(true);
-    ids.add(place.id);
+  for (const level of LEVELS) {
+    expect(ids.has(level.id)).toBe(false);
+    for (const before of level.after) expect(ids.has(before), level.id).toBe(true);
+    ids.add(level.id);
   }
-  const forks = LEVELS.filter((l) => LEVELS.filter((next) => next.after.includes(l.id)).length > 1);
-  expect(forks.length).toBeGreaterThan(0);
   const rewards = LEVELS.flatMap((l) => l.reward ?? []);
   expect(new Set(['schlurfer', ...rewards])).toEqual(new Set(Object.keys(UNITS).filter((id) => !UNITS[id as UnitId].sidequest)));
   expect(new Set(rewards).size).toBe(rewards.length);
 });
 
-test('nach der Gabelung sind beide Wege offen', () => {
+test('nach drei Tutorial-Leveln öffnen sich alle fünf Gebiete auf einmal', () => {
   const save = saveBefore(LEVELS.find((l) => l.id === 'glockenturm')!);
-  expect(LEVELS.filter((l) => isOpen(save, l) && !(l.id in save.records)).map((l) => l.id)).toEqual(['glockenturm', 'schleusen']);
-  expect(LEVELS[nextLevel(save)].id).toBe('glockenturm');
+  expect(Object.keys(save.records)).toHaveLength(3);
+  expect(OVERVIEW.filter((spot) => spot.kind === 'region' && isOpen(save, spot)).map((spot) => spot.id)).toEqual(REGIONS.map((r) => r.id));
+  const open = LEVELS.filter((l) => isOpen(save, l) && !(l.id in save.records)).map((l) => l.id);
+  expect(open).toEqual(['schleusen', 'glockenturm']);
+  expect(LEVELS[nextLevel(save)].id).toBe('schleusen');
+});
+
+test('vor jedem Boss liegen 50 Level am Stück', () => {
+  for (const { id, boss } of REGIONS) {
+    const parts = Array.from({ length: STAGES }, (_, i) => stageSpots(id, i + 1));
+    const levels = parts.flat().filter(({ kind }) => kind === 'level' || kind === 'soon');
+    expect(levels).toHaveLength(REGION_LEVELS);
+    expect(new Set(levels.map((l) => l.id)).size).toBe(REGION_LEVELS);
+    levels.slice(1).forEach((spot, i) => expect(spot.after).toEqual([levels[i].id]));
+    expect(levels.filter(({ level }) => level).map(({ level }) => level)).toEqual(levelsOf(id));
+    const end = parts[STAGES - 1].find(({ kind }) => kind === 'boss')!;
+    expect(end).toMatchObject({ name: boss.name, after: [levels[REGION_LEVELS - 1].id] });
+  }
+});
+
+test('was schon geschafft war, bleibt offen, auch wenn davor neue Level dazukommen', () => {
+  const save = { ...newSave(), records: { massengrab: 20, schuetzengraben: 20, abwasserkanal: 20, glockenturm: 20, munitionslager: 20, sperrzone: 20 } };
+  for (const id of Object.keys(save.records)) expect(isOpen(save, LEVELS.find((l) => l.id === id)!), id).toBe(true);
+  expect(isOpen(save, LEVELS.find((l) => l.id === 'kompanie-2')!)).toBe(true);
 });
 
 test('Spielstand übersteht Speichern, Unsinn und unbekannte Zombies', () => {
