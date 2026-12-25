@@ -1,4 +1,3 @@
-import type { RegionId } from '../game/levels';
 import type { Coffin } from '../game/rewards';
 
 /** Gezeichnete Symbole mit dunkler Kontur, passend zum Grusel-Comic. */
@@ -41,15 +40,6 @@ export const spotIcons = {
   side: sign(`<path d="M13 15c0-10 15-9 14 0 0 6-7 5-7 11" fill="none" stroke="${INK}" stroke-width="8"/><path d="M13 15c0-10 15-9 14 0 0 6-7 5-7 11" fill="none" stroke="#e8c9ff" stroke-width="4.5"/><circle cx="20" cy="33" r="3.2" fill="#e8c9ff" stroke="${INK}" stroke-width="1.5"/>`),
   next: sign(`<path d="M7 20h22M20 9l11 11-11 11" fill="none" stroke="${INK}" stroke-width="9"/><path d="M7 20h22M20 9l11 11-11 11" fill="none" stroke="#ffe9b8" stroke-width="5"/>`),
   done: sign(`<path d="M9 21l8 8 15-18" fill="none" stroke="${INK}" stroke-width="9"/><path d="M9 21l8 8 15-18" fill="none" stroke="#f3e9cf" stroke-width="5"/>`),
-};
-
-/** Wappen der fünf Gebiete. */
-export const regionIcons: Record<RegionId, string> = {
-  kanal: sign(`<path d="M20 4c7 10 12 15 12 21a12 11 0 0 1-24 0C8 19 13 14 20 4z" fill="#a6ee3f" stroke="${INK}" stroke-width="2.5"/><circle cx="15.5" cy="24" r="3" fill="${INK}"/><circle cx="24.5" cy="24" r="3" fill="${INK}"/><path d="M15 31c3-2 7-2 10 0" fill="none" stroke="${INK}" stroke-width="2"/>`),
-  kompanie: sign(`<path d="M10 22h20v5c-2 2-4 3-4 7H14c0-4-2-5-4-7z" fill="#f7ecd0" stroke="${INK}" stroke-width="2.2"/><circle cx="16" cy="26" r="2.6" fill="${INK}"/><circle cx="24" cy="26" r="2.6" fill="${INK}"/><path d="M4 23c1-13 7-18 16-18s15 5 16 18c-9-3-23-3-32 0z" fill="#7d8a55" stroke="${INK}" stroke-width="2.5"/><path d="M12 12c2-2 5-3 8-3" fill="none" stroke="#b5c183" stroke-width="2.5"/>`),
-  zirkus: sign(`<path d="M20 5l15 13H5z" fill="#e23b4e" stroke="${INK}" stroke-width="2.4"/><path d="M20 6l5 12H15z" fill="#f7ecd0"/><path d="M7 18h26v16H7z" fill="#f7ecd0" stroke="${INK}" stroke-width="2.4"/><path d="M9 19h5v14H9zM26 19h5v14h-5z" fill="#e23b4e"/><path d="M16 34c0-7 2-10 4-12 2 2 4 5 4 12z" fill="${INK}"/><path d="M20 5V1l6 2-6 2" fill="#e2b04a" stroke="${INK}" stroke-width="1"/>`),
-  station: sign(`<path d="M15 5h10M17 5v10L8 30c-1 3 1 5 4 5h16c3 0 5-2 4-5l-9-15V5" fill="#d8f3ea" stroke="${INK}" stroke-width="2.6"/><path d="M14 23h12l4 7c1 2 0 3-2 3H12c-2 0-3-1-2-3z" fill="#4fe0a0"/><path d="M20 22l-4 6h4l-2 5 6-7h-4l2-4z" fill="#fff27a" stroke="${INK}" stroke-width="1"/>`),
-  adel: sign(`<path d="M20 14c1-3 1-4 3-6l1 4c5-3 9-3 14 0-3 2-4 5-4 9-3-1-5 0-6 3-3-1-6 2-8 8-2-6-5-9-8-8-1-3-3-4-6-3 0-4-1-7-4-9 5-3 9-3 14 0l1-4c2 2 2 3 3 6z" fill="#ff5a5e" stroke="${INK}" stroke-width="2.2"/><circle cx="18" cy="17" r="1.3" fill="#fff"/><circle cx="22" cy="17" r="1.3" fill="#fff"/>`),
 };
 
 /** Zeichen auf den großen Knöpfen. */

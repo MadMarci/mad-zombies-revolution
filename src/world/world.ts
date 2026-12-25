@@ -5,13 +5,11 @@ import type { FigureId } from './figure';
 import { portrait } from './portraits';
 import { RegionMap } from './region-map';
 import { Stage } from './stage';
-import { StoryMap } from './story-map';
 
 /** Die 3D-Welt des Spiels. Kulissen entstehen erst, wenn man sie das erste Mal betritt. */
 export class World {
   readonly stage: Stage;
   private builtField?: Battlefield;
-  private builtMap?: StoryMap;
   private builtRegion?: RegionMap;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -20,10 +18,6 @@ export class World {
 
   get battlefield(): Battlefield {
     return (this.builtField ??= new Battlefield(this.stage));
-  }
-
-  get storyMap(): StoryMap {
-    return (this.builtMap ??= new StoryMap(this.stage));
   }
 
   /** Immer nur eine Etappe im Speicher, sonst wird es am Handy eng. */

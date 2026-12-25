@@ -1,43 +1,40 @@
 import { Vector3 } from 'three';
-import { clockOf, missingCount } from '../game/buildings';
-import { LEVELS, levelsOf, OVERVIEW, REGION_LEVELS, REGIONS, STAGES, stageSpots, type Level, type Region, type Spot } from '../game/levels';
-import { clock, COFFIN_NAMES, coffinFor, COFFINS, contentsOf, KNOWN_BONUS, meatOf, PITY } from '../game/rewards';
-import { activeDeck, isCleared, isOpen, storeSave } from '../game/save';
-import { UNITS, type UnitId } from '../game/units';
+import { LEVELS, REGIONS, STAGES, stageSpots, type Level, type Spot } from '../game/levels';
+import { clock, coffinFor } from '../game/rewards';
+import { isCleared, isOpen } from '../game/save';
 import type { Game, ScreenName } from '../main';
-import { deckFaces, deckOptions, openTroops } from './decks';
-import { face, openDialog } from './dialogs';
+import { openTroops } from './decks';
 import { html } from './html';
-import { coffinIcon, meatIcon, menuIcons, regionIcons, spotIcons, statIcons } from './icons';
+import { coffinIcon, meatIcon, menuIcons, spotIcons } from './icons';
+import { openLevel, openNote } from './level-sheet';
+import { overviewScreen } from './overview';
 
-const nameOf = (id: string) => LEVELS.find((level) => level.id === id)?.name ?? 'das Level davor';
+/** Die Story-Karte: entweder die gemalte Übersicht oder eine Etappe eines Gebiets. */
+export const mapScreen = (game: Game, go: (name: ScreenName) => void): Node =>
+  game.view ? regionScreen(game, game.view, go) : overviewScreen(game, go);
 
-/** Die Story-Karte: Kreise sind Level, Punkte der Weg dazwischen. Entweder die Übersicht oder eine Etappe eines Gebiets. */
-export function mapScreen(game: Game, go: (name: ScreenName) => void): Node {
-  const { world, save, view: where } = game;
+/** Eine Etappe: Kreise sind Level, Punkte der Weg dazwischen. */
+function regionScreen(game: Game, where: NonNullable<Game['view']>, go: (name: ScreenName) => void): Node {
+  const { world, save } = game;
   const { stage } = world;
-  const region = where && REGIONS.find(({ id }) => id === where.region)!;
-  const map = where ? world.regionMap(where.region, where.part) : world.storyMap;
-  const places = where ? stageSpots(where.region, where.part) : OVERVIEW;
+  const region = REGIONS.find(({ id }) => id === where.region)!;
+  const map = world.regionMap(where.region, where.part);
+  const places = stageSpots(where.region, where.part);
   const root = html(`
     <section class="map">
       <div class="spots"></div>
       <header>
-        ${region ? `<button class="icon-button" type="button" data-overview aria-label="Übersicht" title="Übersicht">${menuIcons.gate}</button>` : `<button class="icon-button" type="button" data-home aria-label="Zur Basis" title="Zur Basis">${menuIcons.crypt}</button>`}
-        <h2>${region ? region.name : 'Aschfurt'}</h2>
+        <button class="icon-button" type="button" data-overview aria-label="Übersicht" title="Übersicht">${menuIcons.gate}</button>
+        <h2>${region.name}</h2>
         <p class="meat" title="Gammelfleisch">${meatIcon()}<b>${save.meat}</b></p>
         <button class="icon-button" type="button" data-deck aria-label="Kaserne" title="Kaserne">${menuIcons.deck}</button>
       </header>
       <button class="button pan" type="button" data-pan="-1" aria-label="Karte nach links">‹</button>
       <button class="button pan" type="button" data-pan="1" aria-label="Karte nach rechts">›</button>
-      ${
-        where
-          ? `<nav class="parts" aria-label="Etappen">${Array.from(
-              { length: STAGES },
-              (_, i) => `<button type="button" data-part="${i + 1}" ${i + 1 === where.part ? 'aria-current="true"' : ''}>Etappe ${i + 1}</button>`,
-            ).join('')}</nav>`
-          : ''
-      }
+      <nav class="parts" aria-label="Etappen">${Array.from(
+        { length: STAGES },
+        (_, i) => `<button type="button" data-part="${i + 1}" ${i + 1 === where.part ? 'aria-current="true"' : ''}>Etappe ${i + 1}</button>`,
+      ).join('')}</nav>
     </section>`);
   const find = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
   const show = (next: Game['view']) => {
@@ -62,13 +59,6 @@ export function mapScreen(game: Game, go: (name: ScreenName) => void): Node {
     const circle = (look: string, icon: string, state: string) =>
       `<i class="circle ${look}">${icon}${level?.region && !level.side ? `<em>${level.number}</em>` : ''}</i><b>${place.name}</b><small>${state}</small>`;
     const open = isOpen(save, place);
-    if (place.region) {
-      const { id } = place.region;
-      const built = levelsOf(id);
-      const done = built.filter((l) => isCleared(save, l.id)).length;
-      const state = !built.length ? 'Kommt bald' : open ? `${done} von ${REGION_LEVELS}` : 'Gesperrt';
-      return circle(`gate ${id}${open && built.length ? ' ready' : ''}`, regionIcons[id], state);
-    }
     if (place.kind === 'soon') return circle('closed', `<strong>${place.name.replace(/\D/g, '')}</strong>`, 'Kommt bald');
     if (place.kind === 'next') return circle('next', spotIcons.next, open ? 'Weg frei' : 'Gesperrt');
     if (!level) return circle(place.kind, spotIcons.crown, 'Kommt bald');
@@ -82,11 +72,7 @@ export function mapScreen(game: Game, go: (name: ScreenName) => void): Node {
 
   function choose(place: Spot): void {
     if (place.level) openLevel(game, place.level, enter);
-    else if (place.region) {
-      const { id } = place.region;
-      if (isOpen(save, place) && levelsOf(id).length) show({ region: id, part: 1 });
-      else openRegion(game, place.region, place);
-    } else if (place.kind === 'next') show({ region: where!.region, part: where!.part + 1 });
+    else if (place.kind === 'next') show({ region: where.region, part: where.part + 1 });
     else openNote(place.name, place.story ?? 'Hier wartet später ein weiterer Kampf auf dich.', 'Dieser Ort wird gerade noch gebaut.');
   }
 
@@ -128,18 +114,17 @@ export function mapScreen(game: Game, go: (name: ScreenName) => void): Node {
     button.addEventListener('click', () => glide((glideTo ?? map.target.x) + Number(button.dataset.pan) * 8));
   }
 
-  root.querySelector('[data-home]')?.addEventListener('click', () => go('base'));
-  root.querySelector('[data-overview]')?.addEventListener('click', () => show(null));
+  find('[data-overview]').addEventListener('click', () => show(null));
   for (const button of root.querySelectorAll<HTMLElement>('[data-part]')) {
-    button.addEventListener('click', () => show({ region: where!.region, part: Number(button.dataset.part) }));
+    button.addEventListener('click', () => show({ region: where.region, part: Number(button.dataset.part) }));
   }
   find('[data-deck]').addEventListener('click', () => openTroops(game, () => {}));
 
   // --- Wege einfärben, frisch geöffnete wachsen Punkt für Punkt ---
 
   const current = LEVELS[game.level];
-  // Auf der Übersicht steht deine Figur am Tor des Gebiets, in fremden Etappen am Anfang.
-  const here = [current.id, where ? '' : (current.region ?? '')].find((id) => id in map.spots) ?? places[0].id;
+  // In fremden Etappen steht deine Figur am Anfang.
+  const here = current.id in map.spots ? current.id : places[0].id;
   const fresh = game.justCleared;
   game.justCleared = null;
   stage.speed = 1;
@@ -155,7 +140,7 @@ export function mapScreen(game: Game, go: (name: ScreenName) => void): Node {
     }
   });
   for (const place of places) {
-    const passed = place.region ? levelsOf(place.region.id).some((l) => isCleared(save, l.id)) : isCleared(save, place.id);
+    const passed = isCleared(save, place.id);
     for (const from of place.after) {
       map.look(from, place.id, !isCleared(save, from) ? 'closed' : passed ? 'walked' : 'open');
       if (from === fresh) map.reveal(from, place.id);
@@ -164,83 +149,4 @@ export function mapScreen(game: Game, go: (name: ScreenName) => void): Node {
   map.placeHero(here);
   map.center(map.spots[here][0] + 3);
   return root;
-}
-
-const faces = (game: Game, ids: UnitId[], rare: boolean) =>
-  ids
-    .map((id) => {
-      const known = game.save.collection.includes(id);
-      return `<span class="find${rare ? ' rare' : ''}">${face(game, id, known)}<small>${known ? UNITS[id].name : ''}</small></span>`;
-    })
-    .join('');
-
-/** Zeigt vor dem Kampf, welche Zeit welchen Sarg bringt. */
-function openLevel(game: Game, level: Level, start: (level: Level) => void): void {
-  const { save } = game;
-  const open = isOpen(save, level);
-  const cleared = isCleared(save, level.id);
-  const best = save.records[level.id];
-  const bestCoffin = best ? coffinFor(level, best) : null;
-  const joins = !cleared && level.reward;
-  const known = level.reward && save.collection.includes(level.reward);
-  const times = { blood: `unter ${clock(level.blood)}`, iron: `unter ${clock(level.iron)}`, wood: 'jeder Sieg' };
-  const dialog = openDialog(
-    level.name,
-    `<p>${level.story}</p>
-    <div class="level-sheet">
-      <ul class="coffins">${COFFINS.map((coffin) => {
-        const { copies, rare } = contentsOf(level, coffin);
-        return `<li class="${coffin}${coffin === bestCoffin ? ' reached' : ''}">
-          ${coffinIcon(coffin)}
-          <div><b>${COFFIN_NAMES[coffin]}</b><strong>${times[coffin]}</strong></div>
-          <div class="inside"><b>${copies}×</b><span class="rare">${Math.round(rare * 100)} %</span></div>
-        </li>`;
-      }).join('')}</ul>
-      <div class="loot">
-        ${best ? `<p>Bestzeit <b>${clock(best)}</b></p>` : ''}
-        ${joins ? `<p class="joins">${known ? `Erster Sieg: +${KNOWN_BONUS} Exemplare` : 'Erster Sieg: neuer Zombie'}</p>` : ''}
-        <div class="finds">${faces(game, level.loot.common, false)}${faces(game, level.loot.rare, true)}</div>
-        ${save.dry >= PITY ? '<p class="rare">Im nächsten Sarg liegt sicher ein seltener!</p>' : ''}
-        <p class="meat">${meatIcon()}<b>+${meatOf(level)}</b></p>
-      </div>
-    </div>
-    <div class="lineup-box"></div>
-    <div class="go">
-      ${open ? `<select aria-label="Dein Deck"></select><button class="icon-button" type="button" data-edit-deck aria-label="Deck ändern" title="Deck ändern">${menuIcons.deck}</button>` : ''}
-      <button class="button big wide" type="button" data-start-level ${open ? '' : 'disabled'}>${open ? 'In den Kampf' : `Schaff zuerst: ${level.after.map(nameOf).join(' oder ')}`}</button>
-    </div>`,
-  );
-  const button = dialog.querySelector<HTMLButtonElement>('[data-start-level]')!;
-  button.addEventListener('click', () => {
-    dialog.close();
-    start(level);
-  });
-  if (!open) return;
-  const select = dialog.querySelector('select')!;
-  const showDeck = () => {
-    const missing = missingCount(save, clockOf(save));
-    select.innerHTML = deckOptions(save);
-    dialog.querySelector('.lineup-box')!.innerHTML = `${deckFaces(game, activeDeck(save).cards)}
-      ${missing ? `<p class="hint absent">${statIcons.time}${missing} ${missing === 1 ? 'wächst' : 'wachsen'} noch nach</p>` : ''}`;
-  };
-  select.addEventListener('change', () => {
-    save.active = Number(select.value);
-    storeSave(game.storage, save);
-    showDeck();
-  });
-  dialog.querySelector('[data-edit-deck]')!.addEventListener('click', () => openTroops(game, showDeck));
-  showDeck();
-  button.focus({ preventScroll: true });
-}
-
-const openNote = (title: string, text: string, hint: string) => openDialog(title, `<p>${text}</p><p class="hint">${hint}</p>`);
-
-/** Tor zu einem Gebiet, das noch gesperrt oder noch nicht gebaut ist. */
-function openRegion(game: Game, region: Region, place: Spot): void {
-  const built = levelsOf(region.id).length > 0;
-  const hint = [
-    isOpen(game.save, place) ? '' : `Schaff zuerst: ${place.after.map(nameOf).join(' oder ')}.`,
-    built ? '' : 'Dieses Gebiet wird gerade noch gebaut.',
-  ].join(' ');
-  openNote(region.name, `${region.story}</p><p><b>Boss nach ${REGION_LEVELS} Leveln: ${region.boss.name}.</b> ${region.boss.story}`, hint);
 }

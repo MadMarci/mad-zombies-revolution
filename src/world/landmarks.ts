@@ -69,21 +69,6 @@ const IRON = 0x3d4248;
 const RUST = 0x7a4630;
 const WOOD = 0x65472c;
 
-export const grave = () =>
-  prop(
-    [
-      ...Array.from({ length: 13 }, (_, i) => {
-        const a = (i / 13) * Math.PI * 2;
-        return ball(0.42, [Math.cos(a) * 1.45, 0.05, Math.sin(a) * 0.85], [1.1, 0.6 + (i % 3) * 0.15, 0.9], 0x564838, { spots: 0x33402a });
-      }),
-      ...[[-0.6, 0.7], [0.1, 1], [0.7, 0.6]].flatMap(([x, h], i) => [
-        limb([x, 0, 0], [x + 0.12, h, 0.1], 0.08, i % 2 ? 0x6a99a3 : 0x7f9f48),
-        ball(0.12, [x + 0.14, h + 0.08, 0.12], [1, 1, 1], i % 2 ? 0x6a99a3 : 0x8fae55),
-      ]),
-    ],
-    [0, 0, 0],
-  );
-
 /** Sandsäcke in zwei Lagen mit Stacheldraht davor. */
 export const trench = () =>
   prop(

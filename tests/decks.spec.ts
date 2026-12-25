@@ -40,7 +40,7 @@ test('Decks: benennen, füllen, im Fenster aufwerten und vor dem Kampf wählen',
   await close();
 
   await page.getByRole('button', { name: 'Story' }).click();
-  await page.locator('[data-spot="schuetzengraben"] .circle').click();
+  await page.locator('[data-place="schuetzengraben"]').click();
   const select = dialog.getByLabel('Dein Deck');
   await expect(select.locator('option')).toHaveText(['Deck 1', '<b>Gift</b>']);
   await expect(select).toHaveValue('1');
