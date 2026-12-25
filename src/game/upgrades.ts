@@ -187,8 +187,8 @@ export const PATHS: Record<TrainableId, Record<PathId, Path>> = {
     b: {
       name: 'Kettenreaktion',
       stages: {
-        2: { text: 'Explodiert auch, wenn er besiegt wird, und vergiftet alle Getroffenen.', perks: { lastBlast: true, blastPoison: 2 } },
-        3: { text: 'Explodiert immer und vergiftet alle Getroffenen doppelt.', perks: { lastBlast: true, blastPoison: 4 } },
+        2: { text: 'Explodiert auch, wenn er besiegt wird, und vergiftet alle Getroffenen.', perks: { lastBlast: true, blastPoison: 3 } },
+        3: { text: 'Explodiert immer und vergiftet alle Getroffenen viel stärker.', perks: { lastBlast: true, blastPoison: 7 } },
       },
     },
   },

@@ -12,10 +12,15 @@ import { UNITS, type UnitId, type UnitType } from '../units';
 export type Side = 'a' | 'b';
 export const COLS = 5;
 export const ROWS = 4;
+/** So viele Karten liegen höchstens auf der Hand. */
 export const HAND_SIZE = 5;
 export const STEP = 1 / 30;
 
 export const RULES = {
+  /** Mit so vielen Zombies beginnt jede Seite. Der Rest rückt im Kampf nach. */
+  startHand: 3,
+  /** Der erste Nachschub kommt schneller, sonst kippt der Kampf schon beim ersten Zusammenstoß. Anteil der Abklingzeit. */
+  firstRefill: 0.5,
   setupSeconds: 30,
   poisonPerSecond: 1.1,
   poisonSeconds: 4,
@@ -108,6 +113,8 @@ interface SideState {
   /** Sekunden bis zum nächsten Nachschub und wie lange er insgesamt dauert. */
   refill: number;
   refillTotal: number;
+  /** Kam schon Nachschub oder ist unterwegs? */
+  drawn: boolean;
 }
 
 export type Cause = 'hit' | 'poison' | 'blast' | 'fog' | 'burn' | 'bleed';
@@ -174,7 +181,7 @@ export class Battle {
     }
     // Special-Zombies zuerst: Ein einzelner käme sonst oft erst, wenn der Kampf schon vorbei ist.
     pile.sort((p, q) => Number(!!UNITS[q].sidequest) - Number(!!UNITS[p].sidequest));
-    return { hand: pile.splice(0, HAND_SIZE), pile, refill: 0, refillTotal: 0 };
+    return { hand: pile.splice(0, RULES.startHand), pile, refill: 0, refillTotal: 0, drawn: false };
   }
 
   /** Werte einer Zombie-Sorte auf dieser Seite, samt Stufe und Weg. */
@@ -290,7 +297,10 @@ export class Battle {
   private refill(side: Side): void {
     const state = this.sides[side];
     if (!state.pile.length || state.hand.length >= HAND_SIZE) return;
-    if (state.refillTotal === 0) state.refill = state.refillTotal = UNITS[state.pile[0]].cooldown;
+    if (state.refillTotal === 0) {
+      state.refill = state.refillTotal = UNITS[state.pile[0]].cooldown * (state.drawn ? 1 : RULES.firstRefill);
+      state.drawn = true;
+    }
     state.refill -= STEP;
     if (state.refill > 0) return;
     state.hand.push(state.pile.shift()!);
