@@ -19,6 +19,8 @@ export interface Figure {
   walking: number;
   /** Aufblähen, klingt von selbst ab. */
   puff: number;
+  /** Kippt die Figur zur Kamera, im Bogenmaß. So sieht man schräg von oben Gesichter statt Scheitel. */
+  lean?: number;
   attack(): void;
   special(): void;
   /** Schießt aus dem Boden. Fehlt, wenn die Figur das schon in ihrem Special zeigt. */
@@ -38,18 +40,21 @@ export interface Figure {
   dispose(): void;
 }
 
-/** Abweichungen fertiger Modelle: `size` = Größe im Spiel, `stride` = Tempo, zu dem walk in Originalgröße passt. */
+/**
+ * Abweichungen fertiger Modelle: `size` = Größe im Spiel (kleine Figuren bewusst größer, sonst erkennt man sie nicht),
+ * `stride` = Tempo, zu dem walk in Originalgröße passt.
+ */
 const BUILD: Partial<Record<FigureId, { size: number; stride: number }>> = {
-  siffer: { size: 1.05, stride: 0.93 },
-  schlurfer: { size: 1, stride: 0.99 },
-  grabenbrecher: { size: 1.12, stride: 1 },
-  schlammwanst: { size: 1.15, stride: 0.62 },
-  knochenschuetze: { size: 1.08, stride: 0.69 },
-  rohrkriecher: { size: 1, stride: 0.87 },
-  blindgaenger: { size: 1, stride: 1.44 },
+  siffer: { size: 1.2, stride: 0.93 },
+  schlurfer: { size: 1.15, stride: 0.99 },
+  grabenbrecher: { size: 1.22, stride: 1 },
+  schlammwanst: { size: 1.2, stride: 0.62 },
+  knochenschuetze: { size: 1.22, stride: 0.69 },
+  rohrkriecher: { size: 1.4, stride: 0.87 },
+  blindgaenger: { size: 1.18, stride: 1.44 },
   schlot: { size: 1.4, stride: 0.7 },
 };
-export const sizeOf = (id: FigureId): number => (modelOf(id) && BUILD[id]?.size) || 0.86;
+export const sizeOf = (id: FigureId): number => (modelOf(id) && BUILD[id]?.size) || 1;
 
 /** Fertiges 3D-Modell, wenn es eins gibt, sonst der Platzhalter. */
 export function createFigure(id: FigureId): Figure {

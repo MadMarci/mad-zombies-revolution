@@ -6,6 +6,9 @@ import { bonePile, crate, deadTree, fence, fireBarrel, ground, mist, nightScene,
 import { canvasTexture } from './shapes';
 import type { Place, Stage } from './stage';
 
+/** So weit kippen die Figuren zur Kamera, die schräg von oben schaut. */
+export const LEAN = -0.18;
+
 const TILE_X = 1.6;
 const TILE_Z = 1.26;
 

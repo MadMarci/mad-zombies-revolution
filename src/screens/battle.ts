@@ -8,7 +8,7 @@ import { clock, coffinFor, recordWin } from '../game/rewards';
 import { storeSave } from '../game/save';
 import { UNITS, type UnitId } from '../game/units';
 import type { Game, ScreenName } from '../main';
-import { tileKey, toWorld, type TileLook } from '../world/battlefield';
+import { LEAN, tileKey, toWorld, type TileLook } from '../world/battlefield';
 import { ATTACKS, AURAS, FIELD, SPECIALS, type Blow } from '../world/attacks';
 import { Marks } from '../world/effects';
 import { createFigure, sizeOf, type Figure } from '../world/figure';
@@ -354,6 +354,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
 
   function addView(fighter: Fighter): View {
     const figure = createFigure(fighter.type);
+    figure.lean = LEAN;
     figure.root.scale.setScalar(scaleOf(fighter));
     figure.root.position.copy(toWorld(fighter.x, fighter.y));
     // Beim Aufstellen schauen auch deine dich an, sonst sieht man nur Rücken.
@@ -474,6 +475,7 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
     if (!ghost) {
       ghost = { figure: createFigure(wanted.unit), unit: wanted.unit };
       ghost.figure.makeGhost();
+      ghost.figure.lean = LEAN;
       ghost.figure.root.scale.setScalar(sizeOf(wanted.unit));
       ghost.figure.root.rotation.y = battle.phase === 'setup' ? 0 : Math.PI;
       field.actors.add(ghost.figure.root);
