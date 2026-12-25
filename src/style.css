@@ -130,7 +130,7 @@ button:focus-visible {
   font: 400 1.625rem/1 var(--title-font);
 }
 
-.button.big svg {
+.button.big :is(svg, .meat-icon) {
   width: 1.9em;
   height: 1.9em;
   margin-block: -0.35em;
@@ -892,6 +892,194 @@ dialog::backdrop {
   margin: -1.25rem -1.25rem 0;
   padding: 0.75rem 1.25rem;
   background: #2d2720;
+}
+
+/* Fenster im gemalten Rahmen. Er bleibt stehen, nur der Inhalt rollt. */
+.painted {
+  /* Ecke im Bild: 200 px. Holz und Eisen reichen davon etwa 111 px nach innen und 87 px nach unten. */
+  --corner: 7.75rem;
+  --beam: calc(var(--corner) * 0.435);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-family: var(--sign-font);
+}
+
+dialog.painted {
+  width: min(70rem, calc(100% - 2.5rem));
+  overflow: visible;
+  filter: drop-shadow(0 12px 24px #000a);
+}
+
+dialog.painted[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.painted::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 0 solid transparent;
+  border-image: url('./art/fenster.webp') 200 fill / var(--corner) stretch;
+}
+
+.panel.painted header {
+  position: static;
+  justify-content: center;
+  height: var(--beam);
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+
+.painted h2 {
+  color: var(--bone);
+  font: 700 calc(var(--beam) * 0.62) / 1 var(--sign-font);
+  text-shadow: var(--inked);
+}
+
+.painted .close {
+  position: absolute;
+  top: calc(var(--corner) * -0.12);
+  right: calc(var(--corner) * -0.12);
+  width: calc(var(--corner) * 0.66);
+  height: calc(var(--corner) * 0.66);
+  background: url('./art/kreuz.webp') center / contain no-repeat;
+  color: transparent;
+}
+
+.painted .close:hover {
+  filter: brightness(1.2);
+}
+
+.painted .panel-body {
+  flex: 1;
+  min-height: 0;
+  margin: 0 calc(var(--corner) * 0.56) var(--beam);
+  padding: 0.75rem 0.5rem;
+  overflow: auto;
+  scrollbar-color: #6b5a45 transparent;
+  scrollbar-width: thin;
+}
+
+.painted .button.big {
+  height: 4.25rem;
+  padding: 0.35rem 2.6rem 0;
+  border-image: url('./art/knopf.webp') 0 160 fill / 0 4.25rem stretch;
+  font: 700 1.5rem/1 var(--sign-font);
+}
+
+.painted .button.big .meat-icon {
+  width: auto;
+  height: 1.5em;
+  margin: 0;
+}
+
+.painted .button.big:disabled {
+  border-image-source: url('./art/knopf-gesperrt.webp');
+  color: #a59c86;
+  filter: none;
+}
+
+/* Zombie-Karten. Sie werden nur im Ganzen größer oder kleiner, deshalb zählt alles darin in cqw. */
+.plates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14.5rem), 1fr));
+  gap: 0.75rem;
+}
+
+.plates > li {
+  container-type: inline-size;
+  aspect-ratio: 560 / 220;
+}
+
+.plate {
+  --card: url('./art/karte.webp');
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: none;
+  line-height: 1.1;
+  text-align: left;
+}
+
+.plate::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--card) center / 100% 100% no-repeat;
+}
+
+.plate.offer {
+  --card: url('./art/karte-bereit.webp');
+}
+
+.plate.offer::before {
+  filter: saturate(0.75) brightness(0.85);
+}
+
+.plate.unknown {
+  --card: url('./art/karte-unbekannt.webp');
+}
+
+button.plate:is(:hover, :focus-visible)::before {
+  filter: brightness(1.12) drop-shadow(0 0 3px #7fb552);
+}
+
+.plate .face {
+  position: absolute;
+  left: 5%;
+  top: 18%;
+  width: 27.5%;
+  height: 68%;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.plate > span {
+  position: absolute;
+  inset: 12% 9% 10% 36.5%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1.6cqw;
+  text-shadow: var(--inked);
+}
+
+.plate > span > b {
+  font-size: 6.4cqw;
+  font-weight: 700;
+}
+
+.rank {
+  display: flex;
+  align-items: center;
+  gap: 2cqw;
+}
+
+.plate small {
+  font-size: max(0.6875rem, 4.6cqw);
+  opacity: 0.85;
+}
+
+.plate .pips svg {
+  width: 6.4cqw;
+  height: 6.4cqw;
+}
+
+.plate .meter {
+  flex: none;
+  width: 100%;
+  font-size: max(0.75rem, 4.8cqw);
+  line-height: 1.25;
 }
 
 /* --- Decks und Upgrades --- */
@@ -2031,8 +2219,29 @@ summary {
     bottom: 0;
   }
 
-  dialog.panel {
+  dialog.panel:not(.painted) {
     padding-block: 0.75rem;
+  }
+
+  .painted {
+    --corner: 5.25rem;
+  }
+
+  .plates {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+    gap: 0.5rem;
+  }
+
+  dialog.painted {
+    max-height: calc(100% - 1rem);
+  }
+
+  .painted .button.big {
+    height: 3.25rem;
+    min-height: 0;
+    padding-inline: 2rem;
+    border-image-width: 0 3.25rem;
+    font-size: 1.1875rem;
   }
 
   .panel header {

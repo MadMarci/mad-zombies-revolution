@@ -25,7 +25,7 @@ const minutes = (ms: number) => Math.round(ms / 60_000);
 /** Fenster der Fleischgrube. `changed` läuft nach jeder Änderung, damit die Basis dahinter mitzieht. */
 export function openPit(game: Game, changed: () => void): void {
   const { save } = game;
-  liveBody(game, openDialog(BUILDINGS.grube.name, ''), {
+  liveBody(game, openDialog(BUILDINGS.grube.name, '', 'painted'), {
     view: (now) => `${buildBox(game, 'grube')}${pitBox(game, now)}`,
     act: (data, now) => (data.build !== undefined ? build(save, 'grube', now) : data.collect !== undefined && collect(save, now) > 0),
     stale: (body, now) => Number(body.querySelector<HTMLElement>('[data-pit]')!.dataset.pit) !== pitContent(save, now),

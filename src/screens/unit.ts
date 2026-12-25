@@ -101,7 +101,7 @@ export function openUnit(game: Game, id: UnitId, changed: () => void): void {
   });
 }
 
-const placeOf = (unit: UnitId): string => UNITS[unit].sidequest ?? LEVELS.find((level) => level.reward === unit)?.name ?? 'Kommt später';
+export const placeOf = (unit: UnitId): string => UNITS[unit].sidequest ?? LEVELS.find((level) => level.reward === unit)?.name ?? 'Kommt später';
 
 /** Umrisse der Zombies, die noch fehlen. Der Fundort steht als Hinweis dran. */
 export const missingFaces = (game: Game, units: UnitId[]): string => {
