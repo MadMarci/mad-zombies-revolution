@@ -50,7 +50,7 @@ const BUILD: Partial<Record<FigureId, { size: number; stride: number }>> = {
   grabenbrecher: { size: 1.22, stride: 1 },
   schlammwanst: { size: 1.2, stride: 0.62 },
   knochenschuetze: { size: 1.22, stride: 0.69 },
-  rohrkriecher: { size: 1.4, stride: 0.87 },
+  rohrkriecher: { size: 1.27, stride: 0.86 },
   blindgaenger: { size: 1.18, stride: 1.44 },
   schlot: { size: 1.4, stride: 0.7 },
 };
