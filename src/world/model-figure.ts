@@ -20,7 +20,9 @@ import { inkedMaterial } from './shapes';
 
 type Clip = 'idle' | 'walk' | 'attack' | 'special' | 'death';
 /** Dünn genug, dass schmale Arme und kleine Gesichter nicht in Schwarz untergehen. */
-const OUTLINE = 0.02;
+const OUTLINE = 0.018;
+/** Der Kopf trägt die Persönlichkeit und darf auf dem Feld etwas größer sein. */
+const HEAD = 1.12;
 /** Auftauchen: so lange unter der Erde, so lange im Sprung, in Sekunden. */
 const UNDERGROUND = 0.28;
 const LEAP = 0.42;
@@ -34,6 +36,7 @@ export class ModelFigure implements Figure {
   readonly root = new Group();
   walking = 0;
   puff = 0;
+  lean = 0;
   private readonly inner: Group;
   private readonly mixer: AnimationMixer;
   private readonly clips: Partial<Record<Clip, AnimationAction>> = {};
@@ -60,6 +63,7 @@ export class ModelFigure implements Figure {
     this.inner.add(clone(model.scene));
     this.root.add(this.inner);
     this.paint();
+    this.inner.getObjectByName('kopf')?.scale.setScalar(HEAD);
     this.mixer = new AnimationMixer(this.inner);
     for (const clip of model.animations) {
       const name = clip.name.toLowerCase() as Clip;
@@ -199,6 +203,10 @@ export class ModelFigure implements Figure {
     this.mixer.update(dt);
 
     this.inner.scale.setScalar(1 + this.puff * 0.2);
+    // Immer zur Kamera hin, egal wohin die Figur schaut. Wer fällt, liegt am Ende flach.
+    const turn = this.root.rotation.y;
+    if (this.dying) this.lean *= Math.exp(-6 * dt);
+    this.inner.quaternion.setFromAxisAngle(new Vector3(Math.cos(turn), 0, Math.sin(turn)), this.lean);
     if (this.emerging !== null) {
       this.emerging += dt;
       const t = (this.emerging - UNDERGROUND) / LEAP;
@@ -235,7 +243,7 @@ export class ModelFigure implements Figure {
 
 /** Schiebt die Rückseite entlang der Normalen nach außen, auch bei bewegtem Skelett. */
 function outlineMaterial(): MeshBasicMaterial {
-  const ink = new MeshBasicMaterial({ color: 0x07080a, side: BackSide });
+  const ink = new MeshBasicMaterial({ color: 0x0a121a, side: BackSide });
   ink.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace(
       '#include <project_vertex>',
@@ -252,21 +260,37 @@ function outlineMaterial(): MeshBasicMaterial {
 }
 
 /**
- * Die Texturen sind fertig gemalt, samt Schatten und Schraffur. Das Licht der Szene tönt sie deshalb nur
- * in zwei Stufen, statt sie abzudunkeln, und ein Hauch Farbe an den Kanten hebt die Figur vom Boden ab. Mehr davon überdeckt dünne Arme und Beine.
+ * Die Texturen sind fertig gemalt, aber für die Größe im Kampf zu kleinteilig. Deshalb zählt hier vor allem
+ * die Fläche: Feine Striche treten zurück, weiches Licht von oben formt den Körper, die Füße liegen im Dunkeln
+ * und eine helle Kante trennt die Figur vom Boden.
  */
 function painted(material: MeshToonMaterial): MeshToonMaterial {
   material.toneMapped = false; // sonst wäscht die Filmkurve die Farben aus
   material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vHeight;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvHeight = (modelMatrix * vec4(transformed, 1.0)).y;');
     shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vHeight;')
+      .replace(
+        '#include <map_fragment>',
+        `#ifdef USE_MAP
+          vec3 paintArea = textureLod(map, vMapUv, 3.5).rgb;
+          vec3 paintLines = texture2D(map, vMapUv).rgb;
+          diffuseColor.rgb *= max(mix(paintArea, paintLines, 0.7), paintArea * 0.6);
+        #endif`,
+      )
       .replace(
         '#include <opaque_fragment>',
-        `vec3 paintLight = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / max(diffuseColor.rgb, vec3(0.02));
-        float paintLit = smoothstep(0.45, 0.8, dot(paintLight, vec3(0.3, 0.6, 0.1)));
-        float paintEdge = smoothstep(0.62, 0.8, 1.0 - abs(dot(normal, normalize(vViewPosition))));
-        vec3 paintRim = normal.x < 0.0 ? vec3(0.1, 0.75, 0.6) : vec3(0.75, 0.12, 0.55);
-        outgoingLight = diffuseColor.rgb * mix(vec3(0.72, 0.7, 0.9), vec3(1.3, 1.27, 1.2), paintLit)
-          + paintRim * paintEdge * abs(normal.x) * 0.12 + totalEmissiveRadiance;
+        `vec3 paintNormal = normalize(normal);
+        float paintKey = smoothstep(-0.25, 0.95, dot(paintNormal, normalize(vec3(-0.45, 0.8, 0.45))));
+        float paintRim = smoothstep(0.55, 0.95, 1.0 - max(0.0, dot(paintNormal, normalize(vViewPosition))))
+          * smoothstep(-0.1, 0.6, paintNormal.y + abs(paintNormal.x) * 0.5);
+        float paintGrey = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
+        outgoingLight = max(vec3(0.0), mix(vec3(paintGrey), diffuseColor.rgb, 1.25))
+          * mix(vec3(0.5, 0.46, 0.72), vec3(1.55, 1.5, 1.38), paintKey)
+          * mix(0.72, 1.08, smoothstep(0.0, 1.0, vHeight))
+          + paintRim * 0.6 * vec3(0.75, 0.95, 1.0) + totalEmissiveRadiance;
         #include <opaque_fragment>`,
       );
   };
