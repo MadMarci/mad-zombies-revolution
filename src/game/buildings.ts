@@ -7,60 +7,21 @@ import type { UnitId } from './units';
  * Die Basis: ausbauen, nachzüchten, aufwerten, Gammelfleisch sammeln.
  * Ohne Zugriff auf Seite oder Grafik. Zeiten sind Millisekunden, `now` kommt immer von außen (siehe `clockOf`).
  */
-export type BarracksId = 'krieger' | 'tank' | 'gift' | 'spezial';
-export type BuildingId = 'gruft' | 'grube' | BarracksId;
+export type BuildingId = 'kaserne' | 'grube';
 
 export interface BuildingType {
   name: string;
-  /** Kurz fürs Schild. */
-  short: string;
   /** Gammelfleisch für Stufe 2 und Stufe 3. */
   cost: Record<2 | 3, number>;
-  /** Zombies, die hier nachwachsen und aufgewertet werden. */
-  units?: UnitId[];
 }
 
 export const BUILDINGS: Record<BuildingId, BuildingType> = {
-  gruft: {
-    name: 'Hauptgruft',
-    short: 'Hauptgruft',
-    cost: { 2: 1000, 3: 3000 },
-  },
-  grube: {
-    name: 'Fleischgrube',
-    short: 'Fleischgrube',
-    cost: { 2: 400, 3: 1200 },
-  },
-  krieger: {
-    name: 'Krieger-Kaserne',
-    short: 'Krieger',
-    cost: { 2: 600, 3: 2000 },
-    units: ['grabenbrecher', 'eisenkarl', 'saegeschwester', 'aderlasser'],
-  },
-  tank: {
-    name: 'Tank-Kaserne',
-    short: 'Tanks',
-    cost: { 2: 600, 3: 2000 },
-    units: ['schlammwanst', 'flickenmann', 'grufthueter'],
-  },
-  gift: {
-    name: 'Gift- und Schützen-Kaserne',
-    short: 'Gift & Schützen',
-    cost: { 2: 600, 3: 2000 },
-    units: ['siffer', 'knochenschuetze', 'messerjule'],
-  },
-  spezial: {
-    name: 'Spezialisten-Kaserne',
-    short: 'Spezialisten',
-    cost: { 2: 600, 3: 2000 },
-    units: ['rohrkriecher', 'blindgaenger', 'schlot', 'traenenclown', 'schocker', 'klagefrau'],
-  },
+  /** Alle Truppen: Decks und Nachzucht. Ihre Stufe begrenzt die Stufe der Zombies und der Grube. */
+  kaserne: { name: 'Kaserne', cost: { 2: 1200, 3: 4000 } },
+  grube: { name: 'Fleischgrube', cost: { 2: 400, 3: 1200 } },
 };
 
 export const BUILDING_IDS = Object.keys(BUILDINGS) as BuildingId[];
-export const BARRACKS_IDS = BUILDING_IDS.filter((id): id is BarracksId => !!BUILDINGS[id].units);
-
-export const barracksOf = (unit: UnitId): BarracksId | undefined => BARRACKS_IDS.find((id) => BUILDINGS[id].units!.includes(unit));
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -76,10 +37,6 @@ export const clockOf = (save: Save): number => Date.now() + save.skipped;
 
 export const stageOf = (save: Save, id: BuildingId): Stage => save.buildings[id] ?? 1;
 
-/** Eine Kaserne steht, sobald du den ersten passenden Zombie hast. */
-export const isBuilt = (save: Save, id: BuildingId): boolean =>
-  BUILDINGS[id].units?.some((unit) => save.collection.includes(unit)) ?? true;
-
 /** Bringt die Zeiten eines geladenen Spielstands in Ordnung, z. B. nach einer verstellten Uhr. */
 export function settle(save: Save, now: number): void {
   if (!save.pitSince || save.pitSince > now) save.pitSince = now;
@@ -92,14 +49,13 @@ export function settle(save: Save, now: number): void {
 // --- Ausbauen ---
 
 /** Was dem Ausbau im Weg steht. null = es kann losgehen. */
-export type Obstacle = { need: 'max' } | { need: 'built' } | { need: 'gruft'; stage: Stage } | { need: 'meat'; missing: number };
+export type Obstacle = { need: 'max' } | { need: 'kaserne'; stage: Stage } | { need: 'meat'; missing: number };
 
 export function buildObstacle(save: Save, id: BuildingId): Obstacle | null {
   const stage = stageOf(save, id);
   if (stage === MAX_STAGE) return { need: 'max' };
-  if (!isBuilt(save, id)) return { need: 'built' };
   const next = (stage + 1) as 2 | 3;
-  if (id !== 'gruft' && stageOf(save, 'gruft') < next) return { need: 'gruft', stage: next };
+  if (id !== 'kaserne' && stageOf(save, 'kaserne') < next) return { need: 'kaserne', stage: next };
   const missing = BUILDINGS[id].cost[next] - save.meat;
   return missing > 0 ? { need: 'meat', missing } : null;
 }
@@ -138,15 +94,18 @@ export function collect(save: Save, now: number): number {
 
 /** Verbucht einen Gefallenen. Schlurfer sind immer genug da. */
 export function fell(save: Save, unit: UnitId, now: number): void {
-  const home = barracksOf(unit);
-  if (!home) return;
+  if (!isTrainable(unit)) return;
   const times = growing(save, unit, now);
   if (times.length >= maxCopies(unit)) return;
-  save.healing[unit] = [...times, now + BREED_TIME[stageOf(save, home)]].sort((a, b) => a - b);
+  save.healing[unit] = [...times, now + BREED_TIME[stageOf(save, 'kaserne')]].sort((a, b) => a - b);
 }
 
 /** Wann die nächsten Gefallenen dieser Sorte fertig sind, der früheste zuerst. */
 export const growing = (save: Save, unit: UnitId, now: number): number[] => (save.healing[unit] ?? []).filter((time) => time > now);
+
+/** Wann alle Gefallenen fertig sind, der früheste zuerst. */
+export const allGrowing = (save: Save, now: number): number[] =>
+  save.collection.flatMap((unit) => growing(save, unit, now)).sort((a, b) => a - b);
 
 /** Von jeder Sorte gibt es höchstens `maxCopies`. So viele davon sind kampfbereit. */
 export const readyCount = (save: Save, unit: UnitId, now: number): number => maxCopies(unit) - growing(save, unit, now).length;
@@ -178,15 +137,14 @@ function tidy(save: Save, now: number): void {
 
 export const unitStage = (save: Save, unit: UnitId): Stage => save.upgrades[unit]?.stage ?? 1;
 
-export type TrainObstacle = { need: 'max' } | { need: 'unknown' } | { need: 'barracks'; stage: Stage } | { need: 'copies'; missing: number };
+export type TrainObstacle = { need: 'max' } | { need: 'unknown' } | { need: 'kaserne'; stage: Stage } | { need: 'copies'; missing: number };
 
 export function trainObstacle(save: Save, unit: UnitId): TrainObstacle | null {
   const stage = unitStage(save, unit);
-  const home = barracksOf(unit);
-  if (stage === MAX_STAGE || !home) return { need: 'max' };
+  if (stage === MAX_STAGE || !isTrainable(unit)) return { need: 'max' };
   if (!save.collection.includes(unit)) return { need: 'unknown' };
   const next = (stage + 1) as 2 | 3;
-  if (stageOf(save, home) < next) return { need: 'barracks', stage: next };
+  if (stageOf(save, 'kaserne') < next) return { need: 'kaserne', stage: next };
   const missing = copiesFor(unit, next) - (save.copies[unit] ?? 0);
   return missing > 0 ? { need: 'copies', missing } : null;
 }
@@ -213,9 +171,8 @@ export function untrain(save: Save, unit: UnitId): void {
   delete save.upgrades[unit];
 }
 
-/** Gibt es in diesem Gebäude gerade etwas zu tun? Für den Hinweis am Schild. */
-export const hasOffer = (save: Save, id: BuildingId): boolean =>
-  !buildObstacle(save, id) || !!BUILDINGS[id].units?.some((unit) => !trainObstacle(save, unit));
+/** Zombies, die gerade eine Stufe aufsteigen können. */
+export const trainable = (save: Save): UnitId[] => save.collection.filter((unit) => !trainObstacle(save, unit));
 
 // --- Testhilfe ---
 
@@ -227,6 +184,6 @@ export function skipTime(save: Save, ms: number): void {
 export function giveSupplies(save: Save): void {
   save.meat += 1000;
   for (const unit of save.collection) {
-    if (barracksOf(unit)) save.copies[unit] = (save.copies[unit] ?? 0) + 10;
+    if (isTrainable(unit)) save.copies[unit] = (save.copies[unit] ?? 0) + 10;
   }
 }

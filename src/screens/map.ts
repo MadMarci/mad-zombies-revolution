@@ -5,7 +5,7 @@ import { clock, COFFIN_NAMES, coffinFor, COFFINS, contentsOf, KNOWN_BONUS, meatO
 import { activeDeck, isCleared, isOpen, storeSave } from '../game/save';
 import { UNITS, type UnitId } from '../game/units';
 import type { Game, ScreenName } from '../main';
-import { deckFaces, deckOptions, openDecks } from './decks';
+import { deckFaces, deckOptions, openTroops } from './decks';
 import { face, openDialog } from './dialogs';
 import { html } from './html';
 import { coffinIcon, meatIcon, menuIcons, regionIcons, spotIcons, statIcons } from './icons';
@@ -26,7 +26,7 @@ export function mapScreen(game: Game, go: (name: ScreenName) => void): Node {
         ${region ? `<button class="icon-button" type="button" data-overview aria-label="Übersicht" title="Übersicht">${menuIcons.gate}</button>` : `<button class="icon-button" type="button" data-home aria-label="Zur Basis" title="Zur Basis">${menuIcons.crypt}</button>`}
         <h2>${region ? region.name : 'Aschfurt'}</h2>
         <p class="meat" title="Gammelfleisch">${meatIcon()}<b>${save.meat}</b></p>
-        <button class="icon-button" type="button" data-deck aria-label="Decks" title="Decks">${menuIcons.deck}</button>
+        <button class="icon-button" type="button" data-deck aria-label="Kaserne" title="Kaserne">${menuIcons.deck}</button>
       </header>
       <button class="button pan" type="button" data-pan="-1" aria-label="Karte nach links">‹</button>
       <button class="button pan" type="button" data-pan="1" aria-label="Karte nach rechts">›</button>
@@ -133,7 +133,7 @@ export function mapScreen(game: Game, go: (name: ScreenName) => void): Node {
   for (const button of root.querySelectorAll<HTMLElement>('[data-part]')) {
     button.addEventListener('click', () => show({ region: where!.region, part: Number(button.dataset.part) }));
   }
-  find('[data-deck]').addEventListener('click', () => openDecks(game, () => {}));
+  find('[data-deck]').addEventListener('click', () => openTroops(game, () => {}));
 
   // --- Wege einfärben, frisch geöffnete wachsen Punkt für Punkt ---
 
@@ -228,7 +228,7 @@ function openLevel(game: Game, level: Level, start: (level: Level) => void): voi
     storeSave(game.storage, save);
     showDeck();
   });
-  dialog.querySelector('[data-edit-deck]')!.addEventListener('click', () => openDecks(game, showDeck));
+  dialog.querySelector('[data-edit-deck]')!.addEventListener('click', () => openTroops(game, showDeck));
   showDeck();
   button.focus({ preventScroll: true });
 }

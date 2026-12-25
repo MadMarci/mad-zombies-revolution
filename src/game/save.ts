@@ -91,11 +91,13 @@ export function loadSave(storage: Storage): Save {
     for (const id of Object.keys(UNITS) as UnitId[]) {
       if (count(data.copies?.[id])) copies[id] = count(data.copies?.[id]);
     }
+    const stages: Partial<Record<string, number>> = data.buildings ?? {};
     const buildings: Save['buildings'] = {};
-    for (const id of ['gruft', 'grube', 'krieger', 'tank', 'gift', 'spezial'] as const) {
-      const stage = data.buildings?.[id];
+    for (const [id, stage] of [['kaserne', stages.kaserne ?? stages.gruft], ['grube', stages.grube]] as const) {
       if (stage === 2 || stage === 3) buildings[id] = stage;
     }
+    // Früher gab es eine Kaserne je Rolle. Was ihr Ausbau gekostet hat, kommt zurück.
+    const refund = ['krieger', 'tank', 'gift', 'spezial'].reduce((sum, id) => sum + (stages[id] === 3 ? 2600 : stages[id] === 2 ? 600 : 0), 0);
     const upgrades: Save['upgrades'] = {};
     const healing: Save['healing'] = {};
     for (const id of collection.filter(isTrainable)) {
@@ -110,7 +112,7 @@ export function loadSave(storage: Storage): Save {
       decks,
       active: Math.min(count(data.active), DECK_SLOTS - 1),
       copies,
-      meat: count(data.meat),
+      meat: count(data.meat) + refund,
       dry: count(data.dry),
       buildings,
       upgrades,

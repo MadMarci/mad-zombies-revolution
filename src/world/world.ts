@@ -1,6 +1,5 @@
 import type { RegionId } from '../game/levels';
 import type { UnitId } from '../game/units';
-import { Base } from './base';
 import { Battlefield } from './battlefield';
 import type { FigureId } from './figure';
 import { portrait } from './portraits';
@@ -11,17 +10,12 @@ import { StoryMap } from './story-map';
 /** Die 3D-Welt des Spiels. Kulissen entstehen erst, wenn man sie das erste Mal betritt. */
 export class World {
   readonly stage: Stage;
-  private builtBase?: Base;
   private builtField?: Battlefield;
   private builtMap?: StoryMap;
   private builtRegion?: RegionMap;
 
   constructor(canvas: HTMLCanvasElement) {
     this.stage = new Stage(canvas);
-  }
-
-  get base(): Base {
-    return (this.builtBase ??= new Base());
   }
 
   get battlefield(): Battlefield {

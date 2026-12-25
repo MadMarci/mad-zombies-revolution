@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@fontsource/new-rocker": "^5.3.1",
+    "@fontsource/skranji": "^5.3.1",
     "three": "^0.188.0"
   }
 }
