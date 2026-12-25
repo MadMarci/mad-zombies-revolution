@@ -88,27 +88,30 @@ export function liveBody(game: Game, dialog: HTMLDialogElement, { view, act, sta
   return render;
 }
 
+function about(id: UnitId): string {
+  const { role, text, special } = UNITS[id];
+  return `<p><b>${role}.</b> ${text}</p>${special ? `<p><b>${special.name}:</b> ${special.text}</p>` : ''}`;
+}
+
 /** Alles über einen Zombie, samt Aufwerten. */
 export function openUnit(game: Game, id: UnitId, changed: () => void): void {
-  const { name, role, text, special, hp, damage } = UNITS[id];
+  const { name, hp, damage } = UNITS[id];
   const dialog = openDialog(name, '');
   liveBody(game, dialog, {
     view: (now, sure) => `
-      <p><b>${role}.</b> ${text}</p>
-      ${special ? `<p><b>${special.name}:</b> ${special.text}</p>` : ''}
-      ${isTrainable(id) ? `<ul class="trainees">${trainee(game, id, now, sure === id)}</ul>` : `<p class="stats">${statIcons.hp}${hp} ${statIcons.damage}${damage.toLocaleString('de')}</p>`}`,
+      ${isTrainable(id) ? trainee(game, id, now, sure === id) : `${about(id)}<p class="stats">${statIcons.hp}${hp} ${statIcons.damage}${damage.toLocaleString('de')}</p>`}`,
     changed,
   });
 }
 
-export const placeOf = (unit: UnitId): string => UNITS[unit].sidequest ?? LEVELS.find((level) => level.reward === unit)?.name ?? 'Kommt später';
+const placeOf = (unit: UnitId): string => UNITS[unit].sidequest ?? LEVELS.find((level) => level.reward === unit)?.name ?? 'Kommt später';
 
-/** Umrisse der Zombies, die noch fehlen. Der Fundort steht als Hinweis dran. */
-export const missingFaces = (game: Game, units: UnitId[]): string => {
-  const missing = units.filter((unit) => !game.save.collection.includes(unit));
-  if (!missing.length) return '';
-  return `<ul class="missing" aria-label="Noch nicht gefunden">${missing.map((unit) => `<li title="Fundort: ${placeOf(unit)}">${face(game, unit, false)}</li>`).join('')}</ul>`;
-};
+/** Verkettete Karten der Zombies, die noch fehlen, mit Fundort. */
+export const missingPlates = (game: Game, units: UnitId[]): string =>
+  units
+    .filter((unit) => !game.save.collection.includes(unit))
+    .map((unit) => `<li class="plate unknown" aria-label="Noch nicht gefunden"><span><small>${placeOf(unit)}</small></span></li>`)
+    .join('');
 
 /** Karte eines Zombies mit Nachzucht, Exemplaren und Wegen. Die Klicks darauf versteht `liveBody`. */
 function trainee(game: Game, unit: UnitId, now: number, sure: boolean): string {
@@ -122,28 +125,24 @@ function trainee(game: Game, unit: UnitId, now: number, sure: boolean): string {
   const obstacle = trainObstacle(save, unit);
   const next = stage < MAX_STAGE ? ((stage + 1) as 2 | 3) : null;
   const paths = PATHS[unit];
-  return `<li class="trainee">
-    <div class="who">${face(game, unit)}
-      <div><h3>${UNITS[unit].name} ${pips(stage)}</h3>
-        <p class="stats">${statIcons.hp}${data.hp} ${statIcons.damage}${data.damage.toLocaleString('de')}</p>
+  return `<div class="trainee">
+    <div class="who">
+      <div class="card"><div class="plate">${face(game, unit)}
+        <span><b>${UNITS[unit].name}</b><span class="rank">${pips(stage)}</span>${next ? meter(own, copiesFor(unit, next), `${own} / ${copiesFor(unit, next)}`) : ''}</span></div></div>
+      <div>${about(unit)}<p class="stats">${statIcons.hp}${data.hp} ${statIcons.damage}${data.damage.toLocaleString('de')}</p>
         <p class="crew">${Array.from({ length: maxCopies(unit) }, (_, i) => `<i class="${i < readyCount(save, unit, now) ? 'ready' : ''}"></i>`).join('')}
           ${times.length ? `<span>${statIcons.time}<b data-until="${times[0]}">${countdown(times[0], now)}</b></span>` : ''}</p>
+        ${next ? `<p class="need">${
+          obstacle?.need === 'kaserne'
+            ? `Erst Kaserne auf Stufe ${next}`
+            : obstacle?.need === 'copies'
+              ? `Noch ${obstacle.missing} aus ${UNITS[unit].sidequest ? `der Nebenquest „${UNITS[unit].sidequest}“` : 'Särgen'}`
+              : chosen
+                ? 'Bereit!'
+                : 'Wähl einen Weg!'
+        }</p>` : ''}
       </div>
     </div>
-    ${
-      next
-        ? `<div class="cost">${meter(own, copiesFor(unit, next), `${own} / ${copiesFor(unit, next)}`)}
-            <small>${
-              obstacle?.need === 'kaserne'
-                ? `Erst Kaserne auf Stufe ${next}`
-                : obstacle?.need === 'copies'
-                  ? `Noch ${obstacle.missing} aus ${UNITS[unit].sidequest ? `der Nebenquest „${UNITS[unit].sidequest}“` : 'Särgen'}`
-                  : chosen
-                    ? 'Bereit!'
-                    : 'Wähl einen Weg!'
-            }</small></div>`
-        : ''
-    }
     <div class="paths">${(['a', 'b'] as const)
       .filter((path) => !chosen || path === chosen)
       .map((path) => {
@@ -155,5 +154,5 @@ function trainee(game: Game, unit: UnitId, now: number, sure: boolean): string {
       })
       .join('')}</div>
     ${stage > 1 ? `<button class="link" type="button" data-reset="${unit}">${sure ? `Zurück auf Stufe 1, nur ${refundOf(save, unit)} Exemplare zurück. Sicher?` : 'Weg zurücksetzen'}</button>` : ''}
-  </li>`;
+  </div>`;
 }

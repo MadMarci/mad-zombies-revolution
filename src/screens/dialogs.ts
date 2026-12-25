@@ -4,9 +4,9 @@ import type { Game } from '../main';
 import { html } from './html';
 
 /** Fenster über dem Spiel. Verschwindet beim Schließen wieder aus der Seite. */
-export function openDialog(title: string, body: string, look = ''): HTMLDialogElement {
+export function openDialog(title: string, body: string): HTMLDialogElement {
   const dialog = html(`
-    <dialog class="panel ${look}" aria-label="${title}">
+    <dialog class="panel" aria-label="${title}">
       <header><h2>${title}</h2><button class="icon-button close" type="button" aria-label="Schließen">✕</button></header>
       <div class="panel-body">${body}</div>
     </dialog>`) as HTMLDialogElement;

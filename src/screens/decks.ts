@@ -8,7 +8,7 @@ import { buildBox } from './buildings';
 import { ask, face, openDialog } from './dialogs';
 import { escapeText } from './html';
 import { pips, statIcons } from './icons';
-import { countdown, liveBody, meter, missingFaces, openUnit, placeOf } from './unit';
+import { countdown, liveBody, meter, missingPlates, openUnit } from './unit';
 
 const IDS = Object.keys(UNITS) as UnitId[];
 const SLOTS = Array.from({ length: DECK_SLOTS }, (_, slot) => slot);
@@ -66,7 +66,7 @@ export function openTroops(game: Game, changed: () => void): void {
 
 /** Das Labor: alle Verbesserungen der Zombies. */
 export function openLab(game: Game, changed: () => void): void {
-  const render = liveBody(game, openDialog('Labor', '', 'painted'), {
+  const render = liveBody(game, openDialog('Labor', ''), {
     view: () => upgrades(game),
     act({ unit }) {
       if (unit) {
@@ -100,18 +100,18 @@ function troops(game: Game, now: number): string {
       ${deckFaces(game, cards, true)}
       <button class="link" type="button" data-clear ${used ? '' : 'disabled'}>Leeren</button>
     </div>
-    <ul class="tiles-list">${IDS.filter((id) => id !== 'schlurfer' && save.collection.includes(id))
+    <ul class="plates">${IDS.filter((id) => id !== 'schlurfer' && save.collection.includes(id))
       .map((id) => {
         const { name, role } = UNITS[id];
         const copies = cards[id] ?? 0;
         const [ready, max] = [readyCount(save, id, now), maxCopies(id)];
-        return `<li><button class="unit-tile about${copies ? ' used' : ''}" type="button" data-change="${id}:1" aria-label="${name} ins Deck" ${copies >= max || used >= DECK_SIZE ? 'disabled' : ''}>
-          ${face(game, id)}<span><b>${name}</b><small>${role}</small>${pips(unitStage(save, id))}${ready < max ? `<small class="away">${statIcons.time}${ready} / ${max}</small>` : ''}</span>
+        return `<li><button class="plate${copies ? ' used' : ''}" type="button" data-change="${id}:1" aria-label="${name} ins Deck" ${copies >= max || used >= DECK_SIZE ? 'disabled' : ''}>
+          ${face(game, id)}<span><b>${name}</b><small>${role}</small><span class="rank">${pips(unitStage(save, id))}${ready < max ? `<small class="away">${statIcons.time}${ready} / ${max}</small>` : ''}</span></span>
           <strong>${copies}<small>/${max}</small></strong></button></li>`;
       })
       .join('')}</ul>
-    ${missingFaces(game, IDS)}
     ${buildBox(game, 'kaserne')}
+    <ul class="plates">${missingPlates(game, IDS)}</ul>
     ${combos ? `<details><summary>Kombos</summary><ul class="combos">${combos}</ul></details>` : ''}`;
 }
 
@@ -126,7 +126,7 @@ function upgrades(game: Game): string {
   return `${blocked.length ? `<p class="hint">Für Stufe ${Math.min(...blocked.map(({ stage }) => stage))} erst die Kaserne ausbauen</p>` : ''}
     <ul class="plates">${order.map((id) => upgradeTile(game, id)).join('')}
       <li><button class="plate" type="button" data-unit="schlurfer">${face(game, 'schlurfer')}<span><b>${UNITS.schlurfer.name}</b></span></button></li>
-      ${ids.filter((id) => !save.collection.includes(id)).map((id) => `<li class="plate unknown" aria-label="Noch nicht gefunden"><span><small>${placeOf(id)}</small></span></li>`).join('')}</ul>`;
+      ${missingPlates(game, ids)}</ul>`;
 }
 
 function upgradeTile(game: Game, id: TrainableId): string {

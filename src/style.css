@@ -3,7 +3,6 @@
   --ink: #0a0d0f;
   --panel: #211d19;
   --edge: #5c4a33;
-  --bone: #f3e9cf;
   --slime: #a6ee3f;
   --ember: #ff8a3a;
   --blood: #d8432f;
@@ -742,30 +741,20 @@ h1 span:last-child {
   text-shadow: var(--inked);
 }
 
-.trainees {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-  gap: 0.75rem;
-  margin-top: 0.9rem;
-}
-
-.trainee {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  padding: 0.75rem;
-  border: 2px solid #0a0806;
-  border-radius: 0.8rem;
-  background: #3a3027;
-}
-
-.trainee h3 {
-  margin: 0;
-}
-
 .who {
   display: flex;
-  gap: 0.75rem;
+  align-items: center;
+  gap: 1rem;
+  margin-block: 0.75rem;
+}
+
+.card {
+  flex: none;
+  width: min(18rem, 50%);
+}
+
+.need {
+  color: var(--slime);
 }
 
 .crew {
@@ -796,11 +785,6 @@ h1 span:last-child {
   font-variant-numeric: tabular-nums;
 }
 
-.cost {
-  display: grid;
-  gap: 0.25rem;
-}
-
 .paths {
   display: flex;
   gap: 0.5rem;
@@ -808,35 +792,35 @@ h1 span:last-child {
 
 .path {
   flex: 1;
-  min-height: 2.75rem;
-  padding: 0.5rem 0.7rem;
-  border: 2px solid #0a0806;
-  border-radius: 0.7rem;
-  background: linear-gradient(#4d7a1d, #365a12);
-  box-shadow: inset 0 0 0 2px #a6ee3f66;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 5.5rem;
+  padding: 0.6rem 3.5rem 0.4rem;
+  border: 0 solid transparent;
+  background: none;
+  border-image: url('./art/knopf.webp') 0 160 fill / 0 5.5rem stretch;
+  color: var(--bone);
   text-align: left;
-  font-size: 0.875rem;
-  line-height: 1.3;
+  text-shadow: var(--inked);
+  font: 0.9375rem/1.2 var(--sign-font);
 }
 
 .path b {
-  display: block;
-  font-size: 1.0625rem;
+  font-size: 1.25rem;
 }
 
 .path:hover:not(:disabled) {
-  filter: brightness(1.2);
+  filter: brightness(1.15);
 }
 
-.path:disabled {
+.path:is(:disabled, .taken) {
+  border-image-source: url('./art/knopf-gesperrt.webp');
   cursor: default;
-  background: #2a231d;
-  box-shadow: inset 0 0 0 2px var(--edge);
 }
 
-.path.taken {
-  background: #4a2a18;
-  box-shadow: inset 0 0 0 2px var(--ember);
+.path.taken b {
+  color: var(--slime);
 }
 
 .trainee > .link {
@@ -861,41 +845,16 @@ h1 span:last-child {
 
 /* --- Fenster --- */
 
-.panel {
-  max-width: none;
-  padding: 1.25rem;
-  border: 3px solid #0a0806;
-  border-radius: 1.1rem;
-  background: linear-gradient(#2d2720, #1a1613);
-  box-shadow: inset 0 0 0 2px var(--edge), 0 12px 40px #000;
-  color: var(--bone);
-}
-
-dialog.panel {
-  width: min(62rem, calc(100% - 1.5rem));
-  max-height: calc(100% - 1.5rem);
-  overflow: auto;
-}
-
 dialog::backdrop {
   background: #05080ab0;
 }
 
-.panel header {
-  position: sticky;
-  top: -1.25rem;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin: -1.25rem -1.25rem 0;
-  padding: 0.75rem 1.25rem;
-  background: #2d2720;
-}
-
 /* Fenster im gemalten Rahmen. Er bleibt stehen, nur der Inhalt rollt. */
-.painted {
+.panel {
+  position: relative;
+  isolation: isolate;
+  max-width: none;
+  color: var(--bone);
   /* Ecke im Bild: 200 px. Holz und Eisen reichen davon etwa 111 px nach innen und 87 px nach unten. */
   --corner: 7.75rem;
   --beam: calc(var(--corner) * 0.435);
@@ -907,18 +866,20 @@ dialog::backdrop {
   font-family: var(--sign-font);
 }
 
-dialog.painted {
+dialog.panel {
+  position: fixed;
+  max-height: calc(100% - 2.5rem);
   width: min(70rem, calc(100% - 2.5rem));
   overflow: visible;
   filter: drop-shadow(0 12px 24px #000a);
 }
 
-dialog.painted[open] {
+dialog.panel[open] {
   display: flex;
   flex-direction: column;
 }
 
-.painted::before {
+.panel::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -927,8 +888,11 @@ dialog.painted[open] {
   border-image: url('./art/fenster.webp') 200 fill / var(--corner) stretch;
 }
 
-.panel.painted header {
+.panel header {
   position: static;
+  display: flex;
+  flex: none;
+  align-items: center;
   justify-content: center;
   height: var(--beam);
   margin: 0;
@@ -936,13 +900,13 @@ dialog.painted[open] {
   background: none;
 }
 
-.painted h2 {
+.panel h2 {
   color: var(--bone);
   font: 700 calc(var(--beam) * 0.62) / 1 var(--sign-font);
   text-shadow: var(--inked);
 }
 
-.painted .close {
+.panel .close {
   position: absolute;
   top: calc(var(--corner) * -0.12);
   right: calc(var(--corner) * -0.12);
@@ -952,11 +916,11 @@ dialog.painted[open] {
   color: transparent;
 }
 
-.painted .close:hover {
+.panel .close:hover {
   filter: brightness(1.2);
 }
 
-.painted .panel-body {
+.panel .panel-body {
   flex: 1;
   min-height: 0;
   margin: 0 calc(var(--corner) * 0.56) var(--beam);
@@ -966,20 +930,20 @@ dialog.painted[open] {
   scrollbar-width: thin;
 }
 
-.painted .button.big {
+.panel .button.big {
   height: 4.25rem;
   padding: 0.35rem 2.6rem 0;
   border-image: url('./art/knopf.webp') 0 160 fill / 0 4.25rem stretch;
   font: 700 1.5rem/1 var(--sign-font);
 }
 
-.painted .button.big .meat-icon {
+.panel .button.big .meat-icon {
   width: auto;
   height: 1.5em;
   margin: 0;
 }
 
-.painted .button.big:disabled {
+.panel .button.big:disabled {
   border-image-source: url('./art/knopf-gesperrt.webp');
   color: #a59c86;
   filter: none;
@@ -992,7 +956,8 @@ dialog.painted[open] {
   gap: 0.75rem;
 }
 
-.plates > li {
+.plates > li,
+.card {
   container-type: inline-size;
   aspect-ratio: 560 / 220;
 }
@@ -1041,6 +1006,23 @@ button.plate:is(:hover, :focus-visible)::before {
   border: 0;
   border-radius: 0;
   background: none;
+}
+
+/* Steckt im gewählten Deck. */
+.plate.used::before {
+  filter: drop-shadow(0 0 2px var(--ember)) drop-shadow(0 0 2px var(--ember));
+}
+
+.plate strong {
+  position: absolute;
+  right: 9%;
+  bottom: 14%;
+  font-size: 9cqw;
+  text-shadow: var(--inked);
+}
+
+.plate .away {
+  color: var(--ember);
 }
 
 .plate > span {
@@ -1167,102 +1149,11 @@ button.plate:is(:hover, :focus-visible)::before {
   font-size: 0.875rem;
 }
 
-.tiles-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
-  gap: 0.6rem;
-  margin-top: 0.75rem;
-}
-
-.unit-tile {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  width: 100%;
-  height: 100%;
-  padding: 0.5rem;
-  border: 2px solid #0a0806;
-  border-radius: 0.8rem;
-  background: #3a3027;
-  line-height: 1.2;
-  text-align: left;
-}
-
-.unit-tile:hover:not(:disabled) {
-  filter: brightness(1.2);
-}
-
-.unit-tile:disabled {
-  cursor: default;
-}
-
-.unit-tile.used {
-  box-shadow: inset 0 0 0 2px var(--ember);
-}
-
-.unit-tile.offer {
-  box-shadow: inset 0 0 0 2px var(--slime);
-}
-
-.unit-tile span {
-  flex: 1;
-  min-width: 0;
-}
-
-.unit-tile .pips {
-  display: flex;
-}
-
-.unit-tile :is(b, small) {
-  display: block;
-}
-
-.unit-tile small {
-  font-size: 0.8125rem;
-}
-
-.unit-tile strong {
-  font-size: 1.375rem;
-}
-
-.unit-tile strong small {
-  display: inline;
-  opacity: 0.6;
-}
-
-.unit-tile .away {
-  color: var(--ember);
-}
-
-.unit-tile .meter {
-  margin-top: 0.25rem;
-  font-size: 0.8125rem;
-}
-
-.unit-tile.offer .state {
-  color: var(--slime);
-  font-weight: 700;
-}
-
-.missing {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem;
-  margin-top: 0.75rem;
-}
-
-.missing .face {
-  display: block;
-  width: 3rem;
-  height: 3rem;
-}
-
 summary {
   min-height: 2.75rem;
   margin-top: 0.5rem;
   color: var(--slime);
-  font: 400 1.375rem/2.75rem var(--title-font);
+  font: 700 1.25rem/2.75rem var(--sign-font);
   cursor: pointer;
 }
 
@@ -1312,6 +1203,8 @@ summary {
 }
 
 .panel h3 {
+  color: var(--slime);
+  font-family: var(--sign-font);
   margin-top: 1rem;
   font-size: 1.375rem;
 }
@@ -1332,16 +1225,17 @@ summary {
 }
 
 .result .panel {
-  display: grid;
-  justify-items: center;
-  gap: 0.6rem;
-  width: min(27rem, 100%);
+  display: flex;
+  flex-direction: column;
+  width: min(36rem, 100%);
   max-height: 100%;
-  overflow: auto;
 }
 
-.result h2 {
-  font-size: 2.75rem;
+.result .panel-body {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.6rem;
 }
 
 .result .face {
@@ -2003,7 +1897,7 @@ summary {
   padding: 0.75rem 2rem;
   border-radius: 1rem;
   background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--tier) 55%, transparent), transparent 66%);
-  font: 400 1.5rem/1 var(--title-font);
+  font: 700 1.375rem/1 var(--sign-font);
 }
 
 .coffin .coffin-icon {
@@ -2116,11 +2010,6 @@ summary {
     font-size: 1.125rem;
   }
 
-  .trainee {
-    gap: 0.35rem;
-    padding: 0.5rem;
-  }
-
   .message {
     font-size: 0.875rem;
   }
@@ -2140,13 +2029,11 @@ summary {
     height: 3.5rem;
   }
 
-  .result h2 {
-    font-size: 1.5rem;
+  .result .panel {
+    width: min(44rem, 100%);
   }
 
-  .result .panel {
-    width: min(38rem, 100%);
-    padding: 0.75rem 1.25rem;
+  .result .panel-body {
     gap: 0.35rem;
   }
 
@@ -2161,8 +2048,8 @@ summary {
   }
 
   .level-sheet .find {
-    width: 4.1rem;
-    font-size: 0.75rem;
+    width: 5rem;
+    font-size: 0.6875rem;
   }
 
   .level-sheet .hint {
@@ -2219,11 +2106,7 @@ summary {
     bottom: 0;
   }
 
-  dialog.panel:not(.painted) {
-    padding-block: 0.75rem;
-  }
-
-  .painted {
+  .panel {
     --corner: 5.25rem;
   }
 
@@ -2232,22 +2115,16 @@ summary {
     gap: 0.5rem;
   }
 
-  dialog.painted {
+  dialog.panel {
     max-height: calc(100% - 1rem);
   }
 
-  .painted .button.big {
+  .panel .button.big {
     height: 3.25rem;
     min-height: 0;
     padding-inline: 2rem;
     border-image-width: 0 3.25rem;
     font-size: 1.1875rem;
-  }
-
-  .panel header {
-    top: -0.75rem;
-    margin-top: -0.75rem;
-    padding-block: 0.4rem;
   }
 
   .wide {
@@ -2264,10 +2141,10 @@ summary {
   /* Kampf-Knopf und Deckwahl bleiben beim Scrollen am unteren Rand. */
   .go {
     position: sticky;
-    bottom: -0.75rem;
+    bottom: -0.4rem;
     margin-top: 0.35rem;
     padding-block: 0.25rem;
-    background: #1a1613;
+    background: #1b1818;
   }
 
   .lineup-box .lineup {
@@ -2277,6 +2154,27 @@ summary {
   .slots,
   .deck-head {
     margin-top: 0.4rem;
+  }
+
+  .card {
+    width: 15rem;
+  }
+
+  .who {
+    margin-block: 0 0.5rem;
+    font-size: 0.875rem;
+    line-height: 1.3;
+  }
+
+  .path {
+    min-height: 5rem;
+    padding-inline: 3.1rem;
+    border-image-width: 0 5rem;
+    font-size: 0.8125rem;
+  }
+
+  .path b {
+    font-size: 1.0625rem;
   }
 }
 
