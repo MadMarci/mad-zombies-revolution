@@ -8,12 +8,17 @@ import { html } from './html';
 import { coffinIcon, meatIcon, menuIcons, spotIcons } from './icons';
 import { openLevel, openNote } from './level-sheet';
 import { overviewScreen } from './overview';
+import { panoramaScreen, PANORAMAS } from './panorama';
 
 /** Die Story-Karte: entweder die gemalte Übersicht oder eine Etappe eines Gebiets. */
-export const mapScreen = (game: Game, go: (name: ScreenName) => void): Node =>
-  game.view ? regionScreen(game, game.view, go) : overviewScreen(game, go);
+export function mapScreen(game: Game, go: (name: ScreenName) => void): Node {
+  const { view } = game;
+  if (!view) return overviewScreen(game, go);
+  const painted = PANORAMAS[view.region];
+  return painted ? panoramaScreen(game, view, painted, go) : regionScreen(game, view, go);
+}
 
-/** Eine Etappe: Kreise sind Level, Punkte der Weg dazwischen. */
+/** Eine Etappe in 3D, solange ihr Gebiet noch nicht gemalt ist: Kreise sind Level, Punkte der Weg dazwischen. */
 function regionScreen(game: Game, where: NonNullable<Game['view']>, go: (name: ScreenName) => void): Node {
   const { world, save } = game;
   const { stage } = world;
