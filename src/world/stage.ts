@@ -72,6 +72,13 @@ export class Stage {
     this.setInsets(0, 0);
   }
 
+  /** Nichts mehr zeichnen, bis die nächste Kulisse kommt. */
+  rest(): void {
+    this.tweens.clear();
+    this.place = null;
+    this.onFrame = null;
+  }
+
   /**
    * Zeichnet diese Dinge einmal unbemerkt in der aktuellen Kulisse. Danach sind ihre Texturen und
    * Programme auf der Grafikkarte, und ihr erster echter Auftritt ruckelt nicht. Das hält, solange

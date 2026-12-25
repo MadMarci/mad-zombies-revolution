@@ -9,6 +9,8 @@
   --blood: #d8432f;
   /* Dunkle Kontur um Schrift, wie bei den Figuren. */
   --inked: 1.5px 0 #0d070f, -1.5px 0 #0d070f, 0 1.5px #0d070f, 0 -1.5px #0d070f, 1px 1px #0d070f, -1px 1px #0d070f, 1px -1px #0d070f, -1px -1px #0d070f, 0 3px 1px #0d070f;
+  --bone: #f1e2b8;
+  --sign-font: 'Skranji', 'New Rocker', system-ui, serif;
   --title-font: 'New Rocker', Impact, system-ui, serif;
   color-scheme: dark;
 }
@@ -221,69 +223,150 @@ h1 span:last-child {
   gap: 0.4rem;
   padding: 0;
   background: none;
+  color: var(--bone);
+  font: 700 clamp(1.25rem, 4vh, 2.25rem) / 1 var(--sign-font);
   text-shadow: var(--inked);
 }
 
-/* Klickfläche über einem Haus, unsichtbar. Daneben steht, was gerade wichtig ist. */
-.place {
-  position: absolute;
-  padding: 0;
-  background: none;
+.status:hover {
+  filter: brightness(1.1);
 }
 
-.tag {
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: end;
-  pointer-events: none;
-  text-shadow: var(--inked);
+.portrait {
+  height: clamp(3.5rem, 15vh, 9rem);
 }
 
-.tag b {
-  margin-bottom: -1.25rem;
-  padding: 0.1rem 0.7rem 0.2rem;
-  border-radius: 0.5rem;
-  background: #1c1424d9;
-  color: var(--slime);
-  font: 400 1.375rem/1.1 var(--title-font);
-  white-space: nowrap;
+.chunk {
+  height: clamp(1.4rem, 5vh, 3rem);
+}
+
+/* Das gemalte Dorf. Alle Maße darin sind Bildpunkte des Bilds. */
+.village {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition: scale 1.1s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.titled .village {
+  scale: 1.25;
+}
+
+.house,
+.harvest {
+  cursor: pointer;
+}
+
+.village [role='button'] {
+  outline: none;
+}
+
+.hit {
+  fill: transparent;
+}
+
+.village text {
+  fill: var(--bone);
+  stroke: #140c14;
+  stroke-width: 8;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font: 700 36px var(--sign-font);
+  text-anchor: middle;
+}
+
+/* Liegt hinter dem Haus, zu sehen ist nur die äußere Hälfte. */
+.glow {
+  fill: none;
+  stroke: #7fb552;
+  stroke-width: 6;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 5px #6fa84780);
   opacity: 0;
   transition: opacity 0.12s;
 }
 
-.place:is(:hover, :focus-visible) + .tag {
-  z-index: 1;
+.house:is(:active, :has(:focus-visible)) .glow {
+  opacity: 0.85;
 }
 
-.place:is(:hover, :focus-visible) + .tag b,
-[data-place='gate'] + .tag b {
+/* Am Handy bliebe der Rand sonst nach dem Antippen kleben. */
+@media (hover: hover) {
+  .house:hover .glow {
+    opacity: 0.85;
+  }
+}
+
+.board {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+
+.house:is(:hover, :has(:focus-visible)) + .board {
   opacity: 1;
 }
 
-.tag small {
-  position: absolute;
-  bottom: 32%;
-  padding: 0 0.6rem;
-  border: 2px solid #0d070f;
-  border-radius: 1rem;
-  background: #4f7f1c;
-  font-size: 0.9375rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.tag small:empty {
+.label,
+.house:not(.offer) .arrow,
+.village .off,
+.titled :is(.arrow, .timer, .harvest, .label) {
   display: none;
 }
 
-/* Ohne Maus gibt es kein Drüberfahren: Der Name steht klein dauerhaft da. */
+.timer,
+.flame {
+  pointer-events: none;
+}
+
+.village .board text {
+  font-size: 31px;
+}
+
+.village .count {
+  font-size: 38px;
+  font-variant-numeric: tabular-nums;
+}
+
+.timer .count {
+  fill: #ffb55a;
+  text-anchor: start;
+}
+
+/* Hier kannst du gerade etwas aufwerten. */
+.arrow {
+  animation: hop 1.6s ease-in-out infinite;
+}
+
+.harvest:is(:hover, :focus-visible) {
+  filter: brightness(1.15);
+}
+
+.flame {
+  mix-blend-mode: screen;
+  animation: flicker 2.6s ease-in-out infinite;
+}
+
+@keyframes flicker {
+  0%, 100% { opacity: 0; }
+  30% { opacity: 0.22; }
+  45% { opacity: 0.06; }
+  70% { opacity: 0.3; }
+}
+
+/* Ohne Maus gibt es kein Drüberfahren: Die Namen stehen dauerhaft da. */
 @media (hover: none) {
-  .tag b {
-    background: none;
-    font-size: 1rem;
-    opacity: 1;
+  .label {
+    display: inline;
+  }
+
+  .village .board {
+    display: none;
+  }
+
+  .village text {
+    font-size: 42px;
   }
 }
 
@@ -601,41 +684,8 @@ h1 span:last-child {
   display: none;
 }
 
-/* Pfeil nach oben: Hier kannst du gerade etwas aufwerten. */
-.place.offer + .tag::after {
-  content: '';
-  position: absolute;
-  top: 0.25rem;
-  left: calc(50% - 0.85rem);
-  width: 1.7rem;
-  height: 1.7rem;
-  background: var(--slime);
-  clip-path: polygon(50% 0, 100% 52%, 70% 52%, 70% 100%, 30% 100%, 30% 52%, 0 52%);
-  animation: hop 1.2s ease-in-out infinite;
-}
-
 @keyframes hop {
   50% { transform: translateY(-4px); }
-}
-
-.harvest {
-  position: absolute;
-  transform: translate(-50%, -80%);
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  min-height: 2.75rem;
-  padding: 0.2rem 0.9rem 0.2rem 0.6rem;
-  border: 3px solid #0d070f;
-  border-radius: 1.5rem;
-  background: #4f7f1c;
-  box-shadow: inset 0 0 0 2px #a6ee3f88, 0 4px 10px #000a;
-  text-shadow: var(--inked);
-  font-size: 1.125rem;
-}
-
-.harvest:hover {
-  filter: brightness(1.2);
 }
 
 .works {
@@ -1163,11 +1213,6 @@ summary {
   font-size: 1.125rem;
 }
 
-.status .meat {
-  margin-left: 0.4rem;
-  font-size: 1.125rem;
-}
-
 .pan {
   position: absolute;
   top: 50%;
@@ -1652,7 +1697,8 @@ summary {
   .circle.open,
   .coffin .coffin-icon,
   .loot-list .find,
-  .place.offer + .tag::after {
+  .arrow,
+  .flame {
     animation: none;
   }
 }
@@ -1667,28 +1713,6 @@ summary {
   .battle .button.big {
     min-height: 3rem;
     font-size: 1.125rem;
-  }
-
-  .tag b {
-    font-size: 1rem;
-  }
-
-  .tag small {
-    font-size: 0.8125rem;
-  }
-
-  .place.offer + .tag::after {
-    width: 1.2rem;
-    height: 1.2rem;
-  }
-
-  .harvest {
-    font-size: 0.9375rem;
-  }
-
-  .status .face {
-    width: 2.75rem;
-    height: 2.75rem;
   }
 
   .trainee {
@@ -1855,96 +1879,4 @@ summary {
   from { transform: translate(-50%, 0) scale(0.6); }
   25% { transform: translate(-50%, -60%) scale(1.15); }
   to { transform: translate(-50%, -190%); opacity: 0; }
-}
-
-/* --- Gemaltes Dorf --- */
-@font-face {
-  font-family: 'Spicy Rice';
-  src: url('/ui/schrift.woff2') format('woff2');
-}
-
-.village {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.titled .village,
-.home[hidden] {
-  display: none;
-}
-
-.place-art {
-  cursor: pointer;
-  outline: none;
-}
-
-.glow {
-  fill: none;
-  stroke: #7fb552;
-  stroke-width: 6;
-  stroke-linejoin: round;
-  filter: drop-shadow(0 0 5px #6fa84780);
-  opacity: 0;
-  transition: opacity 0.12s;
-}
-
-.place-art:is(:hover, :focus-visible) .glow {
-  opacity: 0.85;
-}
-
-.light {
-  mix-blend-mode: screen;
-  pointer-events: none;
-  animation: flicker 2.6s ease-in-out infinite;
-}
-
-@keyframes flicker {
-  0%, 100% { opacity: 0; }
-  30% { opacity: 0.22; }
-  45% { opacity: 0.06; }
-  70% { opacity: 0.3; }
-}
-
-.village text {
-  fill: #f1e2b8;
-  stroke: #140c14;
-  stroke-width: 7;
-  paint-order: stroke;
-  stroke-linejoin: round;
-  font: 400 38px 'Spicy Rice', serif;
-  letter-spacing: 0.02em;
-  text-anchor: middle;
-  text-transform: uppercase;
-}
-
-.sign {
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.12s;
-}
-
-.place-art:is(:hover, :focus-visible) + .sign {
-  opacity: 1;
-}
-
-.label {
-  display: none;
-}
-
-@media (hover: none) {
-  .label {
-    display: inline;
-  }
-
-  .place-art + .sign {
-    display: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .light {
-    animation: none;
-  }
 }

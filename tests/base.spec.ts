@@ -20,10 +20,10 @@ test('Basis: sammeln, ausbauen, Weg wählen, nachzüchten, alles bleibt gespeich
     healing: { grabenbrecher: [Date.now() + 300_000, Date.now() + 400_000] },
   });
   const sign = (id: string) => page.locator(`[data-place="${id}"]`);
-  const tag = (id: string) => page.locator(`[data-place="${id}"] + .tag small`);
+  const timer = page.locator('[data-timer]');
   const dialog = page.getByRole('dialog');
   const close = () => page.getByRole('button', { name: 'Schließen' }).click();
-  await expect(tag('kaserne')).toHaveText(/[34]:\d\d/);
+  await expect(timer).toHaveText(/[34]:\d\d/);
 
   // Alle Schilder sind frei klickbar, auch am Handy.
   for (const id of ['kaserne', 'labor', 'grube']) {
@@ -37,9 +37,9 @@ test('Basis: sammeln, ausbauen, Weg wählen, nachzüchten, alles bleibt gespeich
   await page.getByRole('button', { name: '+1000' }).click();
   await page.getByRole('button', { name: '+1000' }).click();
   await close();
-  await expect(tag('kaserne')).toBeEmpty();
+  await expect(timer).toBeEmpty();
   await page.locator('[data-harvest]').click();
-  await expect(page.locator('.status .meat')).toContainText('2240');
+  await expect(page.locator('.status .meat')).toContainText('2.240');
 
   // Erst die Kaserne ausbauen, dann im Labor den Zombie.
   const berserker = dialog.getByRole('button', { name: 'Berserker' });
@@ -60,7 +60,7 @@ test('Basis: sammeln, ausbauen, Weg wählen, nachzüchten, alles bleibt gespeich
   await berserker.click();
   await expect(dialog.locator('.path.taken')).toContainText('Berserker');
   await dismiss();
-  await expect(page.locator('.status .meat')).toContainText('1040');
+  await expect(page.locator('.status .meat')).toContainText('1.040');
 
   await page.reload();
   await page.getByRole('button', { name: 'Spielen' }).click();
@@ -76,7 +76,7 @@ test('Niederlage: Gefallene fehlen im Deck und wachsen in der Basis nach', async
     deck: { grabenbrecher: 5, schlammwanst: 5, siffer: 5, knochenschuetze: 5 },
     upgrades: { siffer: { stage: 3, path: 'b' } },
   });
-  await page.getByRole('button', { name: 'Kämpfen' }).click();
+  await page.getByRole('button', { name: 'Story' }).click();
   await page.locator('[data-spot="kompanie"] .circle').click();
   await page.locator('[data-spot="glockenturm"] .circle').click();
   await page.getByRole('button', { name: 'In den Kampf' }).click();
@@ -94,6 +94,6 @@ test('Niederlage: Gefallene fehlen im Deck und wachsen in der Basis nach', async
   await page.getByRole('button', { name: 'Schließen' }).click();
   await page.getByRole('button', { name: 'Übersicht' }).click();
   await page.getByRole('button', { name: 'Zur Basis' }).click();
-  await expect(page.locator('.tag small:not(:empty)')).toHaveCount(1);
+  await expect(page.locator('[data-timer]')).toHaveText(/:/);
   expect(errors).toEqual([]);
 });

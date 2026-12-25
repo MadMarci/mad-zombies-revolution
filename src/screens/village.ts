@@ -1,52 +1,95 @@
-import type { PlaceId } from '../world/base';
+import outlines from '../art/umrisse.json';
+import arrow from '../art/ausbau.webp';
+import meat from '../art/fleisch.webp';
+import board from '../art/schild.webp';
+import hourglass from '../art/zeit.webp';
+import type { BuildingId } from '../game/buildings';
+import type { Stage } from '../game/upgrades';
 
-/** Ein Ort auf dem gemalten Dorf. Alle Maße in Bildpunkten des Hintergrunds. */
+/** Alle Ziele auf der Basis, `gate` führt zur Story. */
+export type PlaceId = BuildingId | 'labor' | 'gate';
+
+/** Je Stufe von Kaserne und Fleischgrube ein ganzes Bild, alle deckungsgleich. */
+const PICTURES = import.meta.glob<string>('../art/dorf-*.webp', { eager: true, import: 'default' });
+
+type Point = readonly [x: number, y: number];
+
+/** Alle Maße in Bildpunkten des Hintergrunds. */
 interface Spot {
-  id: PlaceId;
   name: string;
-  outline: string;
-  /** Hier hängt das Schild (Mitte oben) und steht am Handy der Name. */
-  sign: [number, number];
-  label: [number, number];
-  /** Flammen, die leicht flackern: x, y, Größe. */
-  lights: [number, number, number][];
+  /** Mitte des Schilds, das beim Drüberfahren erscheint. */
+  board: Point;
+  /** Ohne Maus steht der Name dauerhaft hier. */
+  label: Point;
+  /** Mitte des Ausbau-Pfeils. */
+  arrow?: Point;
 }
 
-const SPOTS: Spot[] = [
-  {
-    id: 'kaserne',
-    name: 'Kaserne',
-    outline:
-      '656,309 656,322 659,327 659,331 655,338 657,343 665,347 668,352 668,357 673,370 671,380 677,399 683,403 691,400 696,400 702,408 706,433 705,447 707,450 711,481 713,487 720,497 720,500 710,518 710,522 713,524 721,523 729,531 737,533 756,500 761,496 766,496 773,502 814,525 817,533 817,568 823,573 835,568 843,568 863,583 867,584 873,582 899,563 905,563 909,561 921,560 926,564 938,562 954,571 958,571 968,563 973,563 981,570 1000,580 1005,586 1008,594 1015,599 1022,597 1025,598 1043,596 1044,589 1049,584 1052,578 1059,572 1065,570 1068,567 1068,563 1073,558 1084,559 1092,551 1109,548 1116,541 1126,540 1165,514 1172,508 1172,505 1178,498 1187,493 1200,493 1210,500 1216,500 1224,508 1229,509 1245,498 1253,490 1262,491 1269,484 1267,479 1260,472 1258,464 1252,458 1252,454 1240,435 1240,417 1244,411 1251,363 1254,359 1266,351 1264,337 1255,331 1250,331 1248,333 1249,338 1247,342 1241,347 1238,353 1231,355 1215,344 1190,334 1184,329 1178,317 1178,313 1190,300 1190,297 1168,265 1174,252 1170,246 1153,238 1143,230 1141,227 1141,215 1144,209 1141,206 1130,201 1127,196 1144,175 1144,171 1140,169 1132,176 1122,175 1117,178 1111,178 1107,175 1098,159 1100,145 1095,141 1089,140 1084,135 1086,105 1078,101 1064,98 1056,103 1047,105 1042,109 1042,119 1045,123 1046,146 1041,151 1031,151 1024,148 1021,143 1023,139 1028,135 1028,132 1025,130 1020,132 1004,144 995,145 987,144 953,133 937,112 930,106 928,106 926,109 931,117 926,123 922,123 917,119 903,115 887,106 885,103 885,95 879,93 874,88 871,75 868,71 865,70 863,72 863,75 868,89 863,95 857,97 859,103 858,113 852,119 856,130 844,150 832,166 833,174 816,203 811,207 795,214 791,214 786,209 785,204 782,202 777,202 772,207 768,207 758,201 755,203 766,220 761,226 756,229 757,238 749,249 738,260 735,269 735,275 731,285 710,307 710,313 707,317 688,324 678,325 667,318 663,307 660,306',
-    sign: [962, 470],
-    label: [962, 640],
-    lights: [],
-  },
-  {
-    id: 'gate',
-    name: 'Kämpfen',
-    outline:
-      '1504,552 1500,556 1496,578 1496,590 1506,603 1506,633 1503,640 1499,674 1494,688 1494,697 1485,706 1481,717 1480,727 1491,737 1493,744 1501,753 1520,763 1526,769 1536,770 1546,776 1563,775 1570,781 1577,782 1589,790 1596,792 1653,828 1695,852 1699,857 1699,866 1708,877 1708,884 1711,887 1755,916 1768,920 1773,925 1774,933 1780,934 1787,931 1788,919 1794,913 1795,897 1803,888 1818,876 1819,868 1821,865 1846,850 1859,836 1869,832 1871,797 1873,794 1872,770 1880,752 1876,743 1876,736 1860,719 1861,704 1854,697 1858,665 1839,653 1824,638 1820,630 1814,591 1817,586 1817,574 1808,566 1808,553 1806,551 1802,551 1794,558 1783,558 1777,553 1773,554 1773,558 1777,566 1778,576 1772,586 1773,594 1764,617 1762,631 1741,651 1734,655 1730,655 1712,639 1700,636 1690,636 1679,632 1671,626 1664,626 1659,629 1653,629 1648,626 1641,625 1635,622 1625,621 1613,616 1609,611 1609,604 1618,591 1621,558 1596,542 1589,540 1584,535 1584,530 1581,527 1577,527 1570,534 1566,534 1555,527 1551,527 1524,546 1515,545',
-    sign: [1660, 700],
-    label: [1640, 900],
-    lights: [[1578, 540, 34], [1786, 688, 38]],
-  },
-];
+/** Zuletzt steht das Labor, damit sein Schild vor dem Kran der Grube hängt. */
+const SPOTS: Record<PlaceId, Spot> = {
+  kaserne: { name: 'Kaserne', board: [1215, 640], label: [1190, 690], arrow: [1190, 120] },
+  grube: { name: 'Fleischgrube', board: [820, 930], label: [600, 1025], arrow: [870, 690] },
+  gate: { name: 'Story', board: [1830, 780], label: [1790, 880] },
+  labor: { name: 'Labor', board: [690, 660], label: [790, 645], arrow: [505, 300] },
+};
+export const PLACE_IDS = Object.keys(SPOTS) as PlaceId[];
 
-const spot = ({ id, name, outline, sign: [x, y], label, lights }: Spot) => `
-  <g class="place-art" data-place="${id}" role="button" tabindex="0" aria-label="${name}">
-    <polygon class="glow" points="${outline}" />
-    <clipPath id="umriss-${id}"><polygon points="${outline}" /></clipPath>
-    <image class="house" href="ui/dorf.webp" width="1920" height="1075" clip-path="url(#umriss-${id})" />
-    ${lights.map(([cx, cy, r], i) => `<circle class="light" cx="${cx}" cy="${cy}" r="${r}" fill="url(#schein)" style="animation-delay:${-i * 0.7}s" />`).join('')}
-    <text class="label" x="${label[0]}" y="${label[1]}">${name}</text>
-  </g>
-  <g class="sign" transform="translate(${x - 112} ${y}) scale(0.75)"><image href="ui/schild.webp" width="300" height="240" /><text x="146" y="174" transform="rotate(-2 146 170)">${name}</text></g>`;
+/** Die beiden Fackeln am Tor. */
+const FLAMES: Point[] = [[1737, 652], [1924, 745]];
 
-/** Das gemalte Dorf. Jeder Ort ist selbst die Klickfläche. */
-export const village = (): string => `
-  <svg class="village" viewBox="0 0 1920 1075" preserveAspectRatio="xMidYMid slice">
+const at = ([x, y]: Point) => `transform="translate(${x} ${y})"`;
+
+const placeView = (id: PlaceId) => {
+  const { name, board: boardAt, label, arrow: arrowAt } = SPOTS[id];
+  return `
+    <g class="house" data-house="${id}">
+      <polygon class="glow" />
+      <clipPath id="umriss-${id}"><polygon /></clipPath>
+      <image class="picture" width="2400" height="1080" clip-path="url(#umriss-${id})" />
+      <polygon class="hit" data-place="${id}" role="button" tabindex="0" aria-label="${name}" />
+      <text class="label" x="${label[0]}" y="${label[1]}">${name}</text>
+      ${arrowAt ? `<g ${at(arrowAt)}><image class="arrow" href="${arrow}" x="-37" y="-45" width="74" height="90" /></g>` : ''}
+    </g>
+    <g class="board" ${at(boardAt)}><image href="${board}" x="-120" y="-180" width="240" height="260" /><text y="21" transform="rotate(-2)">${name}</text></g>`;
+};
+
+/** Das gemalte Dorf. Jedes Haus ist selbst die Klickfläche. */
+export const villageView = (): string => `
+  <svg class="village" viewBox="0 0 2400 1080" preserveAspectRatio="xMidYMid slice">
     <defs><radialGradient id="schein"><stop offset="0" stop-color="#ffb04a" stop-opacity="0.75" /><stop offset="1" stop-color="#ff7a1a" stop-opacity="0" /></radialGradient></defs>
-    <image href="ui/dorf.webp" width="1920" height="1075" />
-    ${SPOTS.map(spot).join('')}
+    <image class="picture" width="2400" height="1080" />
+    ${FLAMES.map(([x, y], i) => `<circle class="flame" cx="${x}" cy="${y}" r="36" fill="url(#schein)" style="animation-delay:${-i * 0.9}s" />`).join('')}
+    ${PLACE_IDS.map(placeView).join('')}
+    <g class="timer" transform="translate(1500 560)"><image href="${hourglass}" x="-25" y="-37" width="50" height="74" /><text class="count" x="38" y="13" data-timer></text></g>
+    <g class="harvest" data-harvest role="button" tabindex="0" aria-label="Gammelfleisch einsammeln" transform="translate(455 640)">
+      <rect x="-90" y="-60" width="180" height="125" fill="transparent" />
+      <image href="${meat}" x="-75" y="-52" width="150" height="83" /><text class="count" y="60"></text>
+    </g>
   </svg>`;
+
+export interface VillageLook extends Record<BuildingId, Stage> {
+  offers: Partial<Record<PlaceId, boolean>>;
+  /** Restzeit, bis der Nächste nachgewachsen ist, oder leer. */
+  time: string;
+  /** Gammelfleisch in der Grube. */
+  content: number;
+}
+
+/** Bringt das Bild auf den aktuellen Stand der Basis. */
+export function paintVillage(view: SVGSVGElement, { kaserne, grube, offers, time, content }: VillageLook): void {
+  const picture = PICTURES[`../art/dorf-k${kaserne}-f${grube}.webp`];
+  if (view.dataset.picture !== picture) {
+    view.dataset.picture = picture;
+    for (const image of view.querySelectorAll('.picture')) image.setAttribute('href', picture);
+    const stages: Partial<Record<PlaceId, Stage>> = { kaserne, grube };
+    for (const id of PLACE_IDS) {
+      for (const shape of view.querySelectorAll(`[data-house="${id}"] polygon`)) shape.setAttribute('points', outlines[id][(stages[id] ?? 1) - 1]);
+    }
+  }
+  for (const id of PLACE_IDS) view.querySelector(`[data-house="${id}"]`)!.classList.toggle('offer', !!offers[id]);
+  view.querySelector('.timer')!.classList.toggle('off', !time);
+  view.querySelector('[data-timer]')!.textContent = time;
+  // Erst ab einem kleinen Haufen, sonst ploppt das Fleisch ständig wieder auf.
+  view.querySelector('.harvest')!.classList.toggle('off', content < 5);
+  view.querySelector('.harvest text')!.textContent = `+${content}`;
+}

@@ -1,4 +1,5 @@
 import '@fontsource/new-rocker/latin-400.css';
+import '@fontsource/skranji/latin-700.css';
 import './style.css';
 import { clockOf, settle } from './game/buildings';
 import { LEVELS, STAGE_LEVELS, type RegionId } from './game/levels';

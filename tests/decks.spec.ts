@@ -39,7 +39,7 @@ test('Decks: benennen, füllen, im Fenster aufwerten und vor dem Kampf wählen',
   await expect(dialog).toContainText('Berserker');
   await close();
 
-  await page.getByRole('button', { name: 'Kämpfen' }).click();
+  await page.getByRole('button', { name: 'Story' }).click();
   await page.locator('[data-spot="schuetzengraben"] .circle').click();
   const select = dialog.getByLabel('Dein Deck');
   await expect(select.locator('option')).toHaveText(['Deck 1', '<b>Gift</b>']);

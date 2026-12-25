@@ -16,7 +16,7 @@ async function open(page: Page, save?: object): Promise<string[]> {
 }
 
 async function startLevel(page: Page, name: string): Promise<void> {
-  await page.getByRole('button', { name: 'Kämpfen' }).click();
+  await page.getByRole('button', { name: 'Story' }).click();
   await page.getByRole('button', { name }).click();
   await page.getByRole('button', { name: 'In den Kampf' }).click();
   await expect(page.locator('.battle')).toHaveAttribute('data-phase', 'setup');
@@ -30,7 +30,7 @@ test('Start auf der Basis, Deck und Karte lassen sich öffnen', async ({ page })
   await expect(page.locator('.lineup')).toContainText('20');
   await expect(page.locator('.missing li').first()).toBeVisible();
   await page.getByRole('button', { name: 'Schließen' }).click();
-  await page.getByRole('button', { name: 'Kämpfen' }).click();
+  await page.getByRole('button', { name: 'Story' }).click();
   await expect(page.locator('.circle.open')).toHaveCount(1);
   expect(errors).toEqual([]);
 });
@@ -41,7 +41,7 @@ test('Karte: Level zeigt Zeiten und Särge, Gesperrtes bleibt zu, Ziehen verschi
     collection: ['schlurfer', 'grabenbrecher', 'schlammwanst', 'siffer'],
     deck: { grabenbrecher: 4, schlammwanst: 4, siffer: 4 },
   });
-  await page.getByRole('button', { name: 'Kämpfen' }).click();
+  await page.getByRole('button', { name: 'Story' }).click();
   // Nach dem Tutorial gehen fünf Wege ab, und alle Gebiete sind spielbar.
   await expect(page.locator('.circle.gate')).toHaveCount(5);
   await expect(page.locator('.circle.gate.ready')).toHaveCount(5);
