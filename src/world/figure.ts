@@ -44,8 +44,8 @@ const BUILD: Partial<Record<FigureId, { size: number; stride: number }>> = {
   schlurfer: { size: 1, stride: 0.99 },
   grabenbrecher: { size: 1.12, stride: 1 },
   schlammwanst: { size: 1.15, stride: 0.62 },
-  knochenschuetze: { size: 1.08, stride: 0.75 },
-  rohrkriecher: { size: 1, stride: 1.26 },
+  knochenschuetze: { size: 1.08, stride: 0.69 },
+  rohrkriecher: { size: 1, stride: 0.87 },
   blindgaenger: { size: 1, stride: 1.44 },
   schlot: { size: 1.4, stride: 0.7 },
 };
