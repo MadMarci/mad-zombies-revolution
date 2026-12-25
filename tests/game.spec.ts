@@ -187,3 +187,42 @@ test('ganzer Kampf: Sieg bringt Sarg und neuen Zombie, beides bleibt gespeichert
   await expect(page.locator('.status .meat')).toContainText('60');
   expect(errors).toEqual([]);
 });
+
+test('Gemaltes Gebiet: Steinplatten, Ziehen, Etappen und Nebenquest', async ({ page }) => {
+  const errors = await open(page, {
+    records: { massengrab: 33, schuetzengraben: 40, abwasserkanal: 50, schleusen: 20 },
+    collection: ['schlurfer', 'siffer'],
+    deck: { siffer: 4 },
+  });
+  await page.getByRole('button', { name: 'Story' }).click();
+  await expect(page.getByRole('heading', { name: 'Die Kanäle' })).toBeAttached();
+  await expect(page.locator('.stone')).toHaveCount(10);
+  await expect(page.locator('.stone.open')).toHaveCount(1);
+
+  // Ziehen auf einer Steinplatte verschiebt das Bild und öffnet nichts.
+  const dialog = page.getByRole('dialog');
+  const stone = page.locator('[data-place="kanal-2"]');
+  const before = (await stone.boundingBox())!;
+  const [x, y] = [before.x + before.width / 2, before.y + before.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 120, y, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await stone.boundingBox())!.x).toBeLessThan(before.x - 60);
+  await expect(dialog).toHaveCount(0);
+
+  await stone.click();
+  await expect(dialog.getByRole('button', { name: 'In den Kampf' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Schließen' }).click();
+  await page.locator('[data-place="giesserei"]').click();
+  await expect(dialog.getByRole('button', { name: /^Schaff zuerst/ })).toBeDisabled();
+  await page.getByRole('button', { name: 'Schließen' }).click();
+
+  await page.getByRole('button', { name: 'Etappe 5' }).click();
+  await expect(page.locator('[data-spot="kanal-50"]')).toContainText('50');
+  await expect(page.locator('[data-spot="boss"]')).toContainText('Mutter Morast');
+  await expect(page.locator('[data-place="giesserei"]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Übersicht' }).click();
+  await expect(page.locator('.overview .house')).toHaveCount(5);
+  expect(errors).toEqual([]);
+});
