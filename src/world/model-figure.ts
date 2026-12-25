@@ -19,7 +19,8 @@ import type { Model } from './models';
 import { inkedMaterial } from './shapes';
 
 type Clip = 'idle' | 'walk' | 'attack' | 'special' | 'death';
-const OUTLINE = 0.03;
+/** Dünn genug, dass schmale Arme und kleine Gesichter nicht in Schwarz untergehen. */
+const OUTLINE = 0.02;
 /** Auftauchen: so lange unter der Erde, so lange im Sprung, in Sekunden. */
 const UNDERGROUND = 0.28;
 const LEAP = 0.42;
@@ -252,19 +253,12 @@ function outlineMaterial(): MeshBasicMaterial {
 
 /**
  * Die Texturen sind fertig gemalt, samt Schatten und Schraffur. Das Licht der Szene tönt sie deshalb nur
- * in zwei Stufen, statt sie abzudunkeln, und bunte Kanten heben die Figur vom Boden ab wie auf den Vorlagen.
+ * in zwei Stufen, statt sie abzudunkeln, und ein Hauch Farbe an den Kanten hebt die Figur vom Boden ab. Mehr davon überdeckt dünne Arme und Beine.
  */
 function painted(material: MeshToonMaterial): MeshToonMaterial {
   material.toneMapped = false; // sonst wäscht die Filmkurve die Farben aus
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <map_fragment>',
-        // Etwas schärfere Verkleinerungsstufe: Kleine Figuren behalten ihre Striche.
-        `#ifdef USE_MAP
-          diffuseColor *= texture2D(map, vMapUv, -0.7);
-        #endif`,
-      )
       .replace(
         '#include <opaque_fragment>',
         `vec3 paintLight = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / max(diffuseColor.rgb, vec3(0.02));
@@ -272,7 +266,7 @@ function painted(material: MeshToonMaterial): MeshToonMaterial {
         float paintEdge = smoothstep(0.62, 0.8, 1.0 - abs(dot(normal, normalize(vViewPosition))));
         vec3 paintRim = normal.x < 0.0 ? vec3(0.1, 0.75, 0.6) : vec3(0.75, 0.12, 0.55);
         outgoingLight = diffuseColor.rgb * mix(vec3(0.72, 0.7, 0.9), vec3(1.3, 1.27, 1.2), paintLit)
-          + paintRim * paintEdge * abs(normal.x) * 0.5 + totalEmissiveRadiance;
+          + paintRim * paintEdge * abs(normal.x) * 0.12 + totalEmissiveRadiance;
         #include <opaque_fragment>`,
       );
   };
