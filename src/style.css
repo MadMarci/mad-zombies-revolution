@@ -1161,7 +1161,257 @@ summary {
   height: 7rem;
 }
 
-/* --- Story-Karte --- */
+/* --- Übersicht: das Gemälde von Aschfurt --- */
+
+.overview {
+  position: fixed;
+  inset: 0;
+  overflow: clip;
+  background: #0d1519;
+}
+
+/* Nur für Vorlesehilfen, das Bild erklärt sich selbst. */
+.overview h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Auf schmalen Bildschirmen wischt man seitlich durch das Bild. */
+.pane {
+  height: 100%;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+
+.painting {
+  display: block;
+  width: max(100%, 177.78vh);
+  height: 100%;
+}
+
+.painting [role='button'] {
+  outline: none;
+  cursor: pointer;
+}
+
+.painting text {
+  fill: var(--bone);
+  stroke: #140c14;
+  stroke-width: 9;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font: 700 40px var(--sign-font);
+  text-anchor: middle;
+}
+
+.painting .board text {
+  font-size: 37px;
+}
+
+.painting .board .state {
+  fill: #b9d68f;
+  font-size: 30px;
+}
+
+.painting :is(.trail, .lamp, .drift, .hero) {
+  pointer-events: none;
+}
+
+.locked .picture {
+  filter: brightness(0.5) saturate(0.45);
+}
+
+/* Wegpunkte: gegangen, frei, versperrt. */
+.trail {
+  fill: #ecdcae;
+  stroke: #150e12;
+  stroke-width: 5;
+  paint-order: stroke;
+}
+
+.trail.walked {
+  fill: #8fbf52;
+}
+
+.trail.closed {
+  fill: #6b6a62;
+  opacity: 0.55;
+}
+
+.trail.fresh ellipse {
+  animation: step 0.35s ease-out backwards;
+}
+
+@keyframes step {
+  from { opacity: 0; }
+}
+
+/* Steinplatten der Tutorial-Level. */
+.stone :is(.edge, .top) {
+  stroke: #120c10;
+  stroke-width: 7;
+}
+
+.edge {
+  fill: #3a3a40;
+}
+
+.top {
+  fill: #77756f;
+}
+
+.crack {
+  fill: none;
+  stroke: #35333a;
+  stroke-width: 4;
+}
+
+.ring {
+  fill: #45434a;
+  stroke: #2a2830;
+  stroke-width: 5;
+}
+
+.stone.open .ring {
+  fill: #3f5d2a;
+  stroke: #7fb552;
+}
+
+.stone.done .ring {
+  fill: #5a452b;
+  stroke: #a8834a;
+}
+
+.stone.closed :is(.top, .icon) {
+  opacity: 0.75;
+}
+
+.stone .icon {
+  pointer-events: none;
+}
+
+/* Hier geht es weiter. */
+.stone.open .glow {
+  animation: beckon 2.2s ease-in-out infinite;
+}
+
+.stone:has(:focus-visible) .glow {
+  opacity: 0.85;
+}
+
+.stone:has(:focus-visible) + .board {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .stone:hover .glow {
+    animation: none;
+    opacity: 0.85;
+  }
+
+  .stone:hover + .board {
+    opacity: 1;
+  }
+}
+
+@keyframes beckon {
+  50% { opacity: 0.8; }
+}
+
+.lamp {
+  mix-blend-mode: screen;
+  animation: flicker 4.4s ease-in-out infinite;
+}
+
+.drift {
+  animation: drift 46s ease-in-out infinite alternate;
+}
+
+.drift.late {
+  animation-duration: 61s;
+  animation-direction: alternate-reverse;
+}
+
+@keyframes drift {
+  from { transform: translateX(-260px); }
+  to { transform: translateX(260px); }
+}
+
+.hero path {
+  fill: var(--bone);
+  stroke: #140c14;
+  stroke-width: 5;
+}
+
+.hero > g {
+  animation: hop 1.6s ease-in-out infinite;
+}
+
+/* Das Schild hängt von oben ins Bild. */
+.way-back {
+  position: absolute;
+  top: 0;
+  left: max(1rem, env(safe-area-inset-left));
+  display: grid;
+  width: clamp(5.5rem, 19vh, 11rem);
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font: 700 clamp(1rem, 3.4vh, 1.9rem) / 1 var(--sign-font);
+  color: var(--bone);
+  text-shadow: var(--inked);
+}
+
+.way-back > * {
+  grid-area: 1 / 1;
+}
+
+.way-back img {
+  width: 100%;
+  margin-top: -22%;
+}
+
+.way-back span {
+  align-self: end;
+  justify-self: center;
+  margin-bottom: 23%;
+  rotate: -2deg;
+}
+
+.way-back:is(:hover, :focus-visible) {
+  filter: brightness(1.2);
+}
+
+.stock {
+  position: absolute;
+  top: max(1rem, env(safe-area-inset-top));
+  right: max(1rem, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  color: var(--bone);
+  font: 700 clamp(1.25rem, 4vh, 2.25rem) / 1 var(--sign-font);
+  text-shadow: var(--inked);
+  pointer-events: none;
+}
+
+@media (hover: none) {
+  .painting .board {
+    display: none;
+  }
+
+  .painting text {
+    font-size: 46px;
+  }
+}
+
+/* --- Karte einer Etappe --- */
 
 .map {
   position: fixed;
@@ -1355,43 +1605,6 @@ summary {
 .circle.next {
   --fill: #5a4320;
   --light: #c99b45;
-}
-
-/* Tore zu den fünf Gebieten: größer als ein Level, jedes in seiner Farbe. */
-.circle.gate {
-  --size: clamp(3.75rem, 12vh, 7rem);
-  margin-top: calc((clamp(3rem, 8.6vh, 5rem) - var(--size)) / 2);
-  filter: saturate(0.6) brightness(0.8);
-}
-
-.circle.gate.ready {
-  filter: none;
-  animation: beckon 2.2s ease-in-out infinite;
-}
-
-.circle.kanal {
-  --fill: #1f4a24;
-  --light: #4f9a3c;
-}
-
-.circle.kompanie {
-  --fill: #5a3a1e;
-  --light: #b9783a;
-}
-
-.circle.zirkus {
-  --fill: #4a2468;
-  --light: #a35ad0;
-}
-
-.circle.station {
-  --fill: #14504c;
-  --light: #3fa595;
-}
-
-.circle.adel {
-  --fill: #4a0d22;
-  --light: #a02a48;
 }
 
 .circle strong {

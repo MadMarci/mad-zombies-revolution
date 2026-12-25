@@ -31,7 +31,7 @@ test('Start auf der Basis, Deck und Karte lassen sich öffnen', async ({ page })
   await expect(page.locator('.missing li').first()).toBeVisible();
   await page.getByRole('button', { name: 'Schließen' }).click();
   await page.getByRole('button', { name: 'Story' }).click();
-  await expect(page.locator('.circle.open')).toHaveCount(1);
+  await expect(page.locator('.stone.open')).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 
@@ -43,13 +43,13 @@ test('Karte: Level zeigt Zeiten und Särge, Gesperrtes bleibt zu, Ziehen verschi
   });
   await page.getByRole('button', { name: 'Story' }).click();
   // Nach dem Tutorial gehen fünf Wege ab, und alle Gebiete sind spielbar.
-  await expect(page.locator('.circle.gate')).toHaveCount(5);
-  await expect(page.locator('.circle.gate.ready')).toHaveCount(5);
+  await expect(page.locator('.overview .house')).toHaveCount(5);
+  await expect(page.locator('.overview .house.locked')).toHaveCount(0);
   await expect(page.locator('[data-spot="massengrab"]')).toContainText('Bestzeit 0:33');
 
   const dialog = page.getByRole('dialog');
 
-  await page.locator('[data-spot="kompanie"] .circle').click();
+  await page.locator('[data-place="kompanie"]').click();
   await expect(page.getByRole('heading', { name: 'Das Sperrgebiet' })).toBeVisible();
   const spot = page.locator('[data-spot="glockenturm"] .circle');
   await spot.click();
@@ -117,7 +117,7 @@ test('Karte ziehen, Karte anklicken und Zombie zurücknehmen', async ({ page }) 
   await expect(page.locator('.slot.selected')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Rückzug' }).click();
-  await expect(page.locator('.map')).toBeVisible();
+  await expect(page.locator('.overview')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -146,7 +146,7 @@ test('Gesetzten Zombie umziehen und vom Feld herunterziehen', async ({ page }) =
   await expect(page.locator('[data-card]')).toHaveCount(3);
 
   await page.getByRole('button', { name: 'Rückzug' }).click();
-  await expect(page.locator('.map')).toBeVisible();
+  await expect(page.locator('.overview')).toBeVisible();
   expect(errors).toEqual([]);
 });
 

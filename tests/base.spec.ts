@@ -77,7 +77,7 @@ test('Niederlage: Gefallene fehlen im Deck und wachsen in der Basis nach', async
     upgrades: { siffer: { stage: 3, path: 'b' } },
   });
   await page.getByRole('button', { name: 'Story' }).click();
-  await page.locator('[data-spot="kompanie"] .circle').click();
+  await page.locator('[data-place="kompanie"]').click();
   await page.locator('[data-spot="glockenturm"] .circle').click();
   await page.getByRole('button', { name: 'In den Kampf' }).click();
   await page.getByRole('button', { name: 'Tempo x2' }).click();
