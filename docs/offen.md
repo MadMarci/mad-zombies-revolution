@@ -5,7 +5,7 @@ Stand: 24.12.2026. Neue Level kommen erst, wenn Stil, Textmenge und Knöpfe übe
 ## Reihenfolge fürs Weitermachen
 1. **Gemaltes Dorf einbauen** (PR 25). Das Bild ist freigegeben. [Vorlagen](vorlagen/README.md) einsetzen, Klickflächen neu umreißen, vor dem Mergen einen Screenshot zeigen. Das 3D-Dorf fällt dann weg.
 2. **Knochenschütze und Rohrkriecher** überarbeiten (PR 24), danach den Lava-Koloss mit ruhigem Kopf. PR 24 geht erst nach Freigabe online.
-3. **Story-Karte** malen, zuerst nur die Übersicht.
+3. **Story-Karte** malen: Übersicht und „Die Kanäle“ sind fertig, die anderen vier Gebiete fehlen noch.
 4. **Kampfplatz:** Boden und Umgebung als Probe.
 5. **Fenster und Knöpfe:** zuerst Rahmen, Hauptknopf (normal und gesperrt), Schließen-Kreuz und Zombie-Karte.
 6. **Übrige Figuren:** Siffer, Schlurfer, Grabenbrecher und Blindgänger beruhigen. Die neun Zombies aus Zirkus, Station 13 und Blutschloss sind im Spiel noch Platzhalter und brauchen Modelle.

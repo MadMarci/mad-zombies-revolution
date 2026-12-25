@@ -1262,7 +1262,7 @@ summary {
   clip-path: inset(50%);
 }
 
-/* Auf schmalen Bildschirmen wischt man seitlich durch das Bild. */
+/* Ist das Bild breiter als das Fenster, zieht oder wischt man es seitlich. */
 .pane {
   height: 100%;
   overflow: auto hidden;
@@ -1271,7 +1271,7 @@ summary {
 
 .painting {
   display: block;
-  width: max(100%, 177.78vh);
+  width: max(100%, var(--ratio) * 100vh);
   height: 100%;
 }
 
@@ -1433,6 +1433,63 @@ summary {
   animation: hop 1.6s ease-in-out infinite;
 }
 
+.panorama .pane {
+  cursor: grab;
+}
+
+.panorama .pane:active {
+  cursor: grabbing;
+}
+
+.painting .nth {
+  fill: #a7a49b;
+  font-size: 44px;
+}
+
+.bubble {
+  fill: #b9ffd0;
+  stroke: #1c4a3c;
+  stroke-width: 3;
+  pointer-events: none;
+  animation: bubble 5.2s ease-out infinite;
+}
+
+@keyframes bubble {
+  0%, 55% { opacity: 0; transform: translateY(14px); }
+  70% { opacity: 0.75; }
+  100% { opacity: 0; transform: translateY(-34px); }
+}
+
+/* Die fünf Etappen als Ziffern, ohne Kasten. */
+.stages {
+  position: absolute;
+  bottom: max(0.4rem, env(safe-area-inset-bottom));
+  left: 50%;
+  display: flex;
+  translate: -50%;
+}
+
+.stages button {
+  min-width: 3.25rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: #a7a49b;
+  font: 700 clamp(1.3rem, 4vh, 2.2rem) / 1 var(--sign-font);
+  text-shadow: var(--inked);
+}
+
+.stages button:is(:hover, :focus-visible) {
+  color: var(--bone);
+}
+
+.stages button[aria-current] {
+  color: #a5d86c;
+  scale: 1.25;
+}
+
 /* Das Schild hängt von oben ins Bild. */
 .way-back {
   position: absolute;
@@ -1490,6 +1547,15 @@ summary {
 
   .painting text {
     font-size: 46px;
+  }
+}
+
+/* Auf niedrigen Bildschirmen näher heran, sonst werden die Steinplatten zu klein für Finger. */
+@media (max-height: 30rem) {
+  .panorama .painting {
+    width: max(100%, var(--ratio) * 121vh);
+    height: 121%;
+    margin-top: -10.5vh;
   }
 }
 
