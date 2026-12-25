@@ -8,7 +8,7 @@ import { buildBox } from './buildings';
 import { ask, face, openDialog } from './dialogs';
 import { escapeText } from './html';
 import { pips, statIcons } from './icons';
-import { countdown, liveBody, meter, missingFaces, openUnit } from './unit';
+import { countdown, liveBody, meter, missingPlates, openUnit } from './unit';
 
 const IDS = Object.keys(UNITS) as UnitId[];
 const SLOTS = Array.from({ length: DECK_SLOTS }, (_, slot) => slot);
@@ -100,18 +100,18 @@ function troops(game: Game, now: number): string {
       ${deckFaces(game, cards, true)}
       <button class="link" type="button" data-clear ${used ? '' : 'disabled'}>Leeren</button>
     </div>
-    <ul class="tiles-list">${IDS.filter((id) => id !== 'schlurfer' && save.collection.includes(id))
+    <ul class="plates">${IDS.filter((id) => id !== 'schlurfer' && save.collection.includes(id))
       .map((id) => {
         const { name, role } = UNITS[id];
         const copies = cards[id] ?? 0;
         const [ready, max] = [readyCount(save, id, now), maxCopies(id)];
-        return `<li><button class="unit-tile about${copies ? ' used' : ''}" type="button" data-change="${id}:1" aria-label="${name} ins Deck" ${copies >= max || used >= DECK_SIZE ? 'disabled' : ''}>
-          ${face(game, id)}<span><b>${name}</b><small>${role}</small>${pips(unitStage(save, id))}${ready < max ? `<small class="away">${statIcons.time}${ready} / ${max}</small>` : ''}</span>
+        return `<li><button class="plate${copies ? ' used' : ''}" type="button" data-change="${id}:1" aria-label="${name} ins Deck" ${copies >= max || used >= DECK_SIZE ? 'disabled' : ''}>
+          ${face(game, id)}<span><b>${name}</b><small>${role}</small><span class="rank">${pips(unitStage(save, id))}${ready < max ? `<small class="away">${statIcons.time}${ready} / ${max}</small>` : ''}</span></span>
           <strong>${copies}<small>/${max}</small></strong></button></li>`;
       })
       .join('')}</ul>
-    ${missingFaces(game, IDS)}
     ${buildBox(game, 'kaserne')}
+    <ul class="plates">${missingPlates(game, IDS)}</ul>
     ${combos ? `<details><summary>Kombos</summary><ul class="combos">${combos}</ul></details>` : ''}`;
 }
 
@@ -124,9 +124,9 @@ function upgrades(game: Game): string {
   // Einmal oben statt an jedem Zombie, denn alle hängen an derselben Kaserne.
   const blocked = known.map((id) => trainObstacle(save, id)).filter((obstacle) => obstacle?.need === 'kaserne');
   return `${blocked.length ? `<p class="hint">Für Stufe ${Math.min(...blocked.map(({ stage }) => stage))} erst die Kaserne ausbauen</p>` : ''}
-    <ul class="tiles-list">${order.map((id) => upgradeTile(game, id)).join('')}
-      <li><button class="unit-tile about" type="button" data-unit="schlurfer">${face(game, 'schlurfer')}<span><b>${UNITS.schlurfer.name}</b></span></button></li></ul>
-    ${missingFaces(game, ids)}`;
+    <ul class="plates">${order.map((id) => upgradeTile(game, id)).join('')}
+      <li><button class="plate" type="button" data-unit="schlurfer">${face(game, 'schlurfer')}<span><b>${UNITS.schlurfer.name}</b></span></button></li>
+      ${missingPlates(game, ids)}</ul>`;
 }
 
 function upgradeTile(game: Game, id: TrainableId): string {
@@ -136,7 +136,6 @@ function upgradeTile(game: Game, id: TrainableId): string {
   const path = save.upgrades[id]?.path;
   const obstacle = trainObstacle(save, id);
   const need = stage < MAX_STAGE ? copiesFor(id, (stage + 1) as 2 | 3) : 0;
-  const state = obstacle ? (stage === MAX_STAGE ? 'Höchste Stufe' : '') : 'Bereit!';
-  return `<li><button class="unit-tile about${obstacle ? '' : ' offer'}" type="button" data-unit="${id}">${face(game, id)}
-    <span><b>${UNITS[id].name}</b>${pips(stage)}${path ? `<small>${PATHS[id][path].name}</small>` : ''}${need ? meter(own, need, `${own} / ${need}`) : ''}${state ? `<small class="state">${state}</small>` : ''}</span></button></li>`;
+  return `<li><button class="plate${obstacle ? '' : ' offer'}" type="button" data-unit="${id}">${face(game, id)}
+    <span><b>${UNITS[id].name}</b><span class="rank">${pips(stage)}${path ? `<small>${PATHS[id][path].name}</small>` : ''}</span>${need ? meter(own, need, `${own} / ${need}`) : ''}</span></button></li>`;
 }

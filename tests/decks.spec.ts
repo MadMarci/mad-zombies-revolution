@@ -30,12 +30,12 @@ test('Decks: benennen, füllen, im Fenster aufwerten und vor dem Kampf wählen',
 
   await close();
   await page.locator('[data-place="labor"]').click();
-  await expect(dialog.locator('.unit-tile').first()).toContainText('Bereit!');
+  await expect(dialog.locator('.plate.offer').first()).toContainText('Grabenbrecher');
   await dialog.getByRole('button', { name: 'Grabenbrecher' }).click();
   await dialog.getByRole('button', { name: 'Berserker' }).click();
   await expect(dialog.locator('.path.taken')).toContainText('Berserker');
   await close();
-  await expect(dialog.locator('.unit-tile.offer')).toHaveCount(0);
+  await expect(dialog.locator('.plate.offer')).toHaveCount(0);
   await expect(dialog).toContainText('Berserker');
   await close();
 

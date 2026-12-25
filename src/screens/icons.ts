@@ -1,3 +1,4 @@
+import meat from '../art/fleisch.webp';
 import type { Coffin } from '../game/rewards';
 
 /** Gezeichnete Symbole mit dunkler Kontur, passend zum Grusel-Comic. */
@@ -25,11 +26,7 @@ export function coffinIcon(coffin: Coffin): string {
     ${detail}</svg>`;
 }
 
-export const meatIcon = () => `<svg class="meat-icon" viewBox="0 0 48 40" aria-label="Gammelfleisch" role="img" stroke-linejoin="round" stroke-linecap="round">
-  <path d="M31 25l8 7a4 4 0 1 1 1 5 4 4 0 1 1-6-1l-7-7z" fill="#efe3c2" stroke="${INK}" stroke-width="2.5"/>
-  <path d="M4 17C4 7 14 2 24 4s14 10 11 18-12 11-20 9S4 25 4 17z" fill="#a8434f" stroke="${INK}" stroke-width="3"/>
-  <path d="M9 15c1-5 7-8 13-7" fill="none" stroke="#e08a8a" stroke-width="3"/>
-  <path d="M20 18c3-4 10-3 10 1s-3 3-4 6-6 3-6 0-2-4 0-7z" fill="#8fce35" stroke="#3f6d12" stroke-width="1.5"/><circle cx="12" cy="23" r="2.4" fill="#8fce35"/></svg>`;
+export const meatIcon = () => `<img class="meat-icon" src="${meat}" alt="Gammelfleisch" />`;
 
 const sign = (body: string) => `<svg viewBox="0 0 40 40" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
 

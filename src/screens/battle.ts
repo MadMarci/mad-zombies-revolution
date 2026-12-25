@@ -710,13 +710,14 @@ export function battleScreen(game: Game, go: (name: ScreenName) => void): Node {
     const result = find('.result');
     result.innerHTML = `
       <div class="panel">
-        <h2>${won ? 'Sieg!' : winner === 'draw' ? 'Unentschieden' : 'Überrannt!'}</h2>
-        ${won ? '<p>Der Gegner hat niemanden mehr auf dem Feld.</p>' : ''}
+        <header><h2>${won ? 'Sieg!' : winner === 'draw' ? 'Unentschieden' : 'Überrannt!'}</h2></header>
+        <div class="panel-body">
         ${won ? '' : '<p>Tipp: Starke Zombies nach vorne, Schützen dahinter. Setz nach, bevor dein letzter Zombie fällt.</p>'}
         ${fallenNote(fallen)}
         <div class="choices">
           <button class="button big" type="button" data-map>Zur Karte</button>
           <button class="button" type="button" data-again>Nochmal</button>
+        </div>
         </div>
       </div>`;
     result.hidden = false;
